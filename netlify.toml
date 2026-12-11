@@ -1,0 +1,3 @@
+# The site lives in standalone/ (its own netlify.toml has the build settings).
+[build]
+  base = "standalone"
