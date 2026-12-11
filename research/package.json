@@ -1,0 +1,9 @@
+{
+  "name": "visa-tracker-research",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Drafts a Visa Tracker country rule set from official government sources, for attorney review.",
+  "engines": { "node": ">=20" },
+  "dependencies": { "@anthropic-ai/sdk": "^1.20.0" }
+}

@@ -1,0 +1,78 @@
+# Immigration deadline tracker: standalone (hosted) version
+
+People sign up with their personal email, pick the visa country, enter the applicant and flight, and let their mailbox forward emails with "Visa" in the subject to a private tracker address. The tracker builds the timeline from the approved country process and sends escalating reminders, calendar entries and updates. It needs no install, no IT and no access to anyone's firm systems.
+
+It reuses the shared core in `../src`: country rules, date reading, planning, escalation, critical post-arrival steps, flight and arrival handling, and counsel approval.
+
+## What a user does
+
+1. Open the site, enter their email, and click the sign-in link they receive. There is no password.
+2. Pick the visa country. The summary of that country's steps appears on the page and is emailed to them straight away (subject "Your <country> immigration steps"). If counsel has not approved the steps yet, it says "pending counsel review".
+3. Click **Connect Gmail** or **Connect Outlook / Hotmail**. One permission screen follows, and the tracker creates the "forward Visa emails" rule itself.
+   - **Outlook.com / Microsoft 365:** that is all. The permission is `MailboxSettings.ReadWrite`, which manages rules only and cannot read mail.
+   - **Gmail:** Google does not let outside apps add a forwarding address, so the user pastes the tracker address once in Gmail's settings. The tracker confirms Google's verification email by itself and then creates the filter. The permission is `gmail.settings.basic`, which manages settings only and cannot read mail.
+   - **Alternatives:** forward emails by hand, or ask senders to CC the address.
+4. Click **Add to Google Calendar** or **Add to Outlook calendar** and say yes. The tracker creates its own calendar called "Immigration deadlines" and from then on adds, moves and removes the deadlines there by itself. There are no invites to accept.
+   - **Google:** permission `calendar.app.created`, which only covers calendars the tracker created. It cannot see the person's other calendars or events.
+   - **Outlook:** permission `Calendars.ReadWrite`. The tracker only writes to the calendar it created.
+   - **Apple or anything else:** a private subscription link, under "Other calendars". Without a connected calendar, critical deadlines also arrive as email invites once reminders are on.
+   - Disconnecting, or deleting the account, removes the tracker's calendar.
+5. Enter their name, first work day, flight, and any emails that should get updates.
+6. Click **Turn on reminders**. Until then nothing is emailed, and the page shows exactly what would be sent.
+
+The **Practice run** page (`/sim.html`) plays a whole Swiss process in the user's own inbox:
+- fictional "[SIMULATION] Visa …" emails arrive;
+- replies stay inside the simulation;
+- a fast-forward clock moves time on;
+- the simulation has its own "Visa Tracker SIMULATION" calendar (connected the same way, or by link), removed when the simulation is deleted;
+- one-click delete removes it.
+
+## Safety
+
+- **Only "Visa" emails are read.** Anything else is dropped unread. Simulation emails never feed a real timeline.
+- **Only the user's own mail is accepted.** That means mail they sent or forwarded, mail addressed to them (auto-forward), or mail they were CC'd on. Mail to an unknown address is ignored.
+- **Outgoing email is off for the whole site until `SEND_EMAIL=true`, and off for each user until they turn reminders on.** Outgoing subjects never contain "visa", so the tracker can't loop on its own mail.
+- **Draft processes cannot go live.** A country's process must be approved by counsel first (`../research/approve-rules.mjs`).
+- **Little data is kept.** Stored per account:
+  - email address
+  - country
+  - name
+  - dates and flight
+  - update addresses
+  - short email excerpts
+
+  Whole emails, passport details and documents are not stored. Email tokens are used once, and Gmail's is revoked as soon as its filter exists. The calendar token is kept encrypted with `ENC_KEY` because the calendar has to keep updating; disconnecting revokes it. Users can delete their account and all its data from the page.
+
+## Hosting (Netlify + Postmark)
+
+- **Netlify:** the web page, the API and the daily run (`netlify/functions`), with storage in Netlify Blobs.
+- **Postmark:** sending, and receiving at `track+<token>@<inbound domain>` through its inbound webhook.
+
+Set these in Netlify → Project configuration → Environment variables. Use `.env.example` as the list.
+
+| Variable | What |
+|---|---|
+| `BASE_URL` | The site address |
+| `SEND_EMAIL` | `false` until you are ready |
+| `POSTMARK_TOKEN`, `FROM_ADDRESS` | Postmark server token and a verified sender |
+| `INBOUND_DOMAIN`, `INBOUND_USER`, `INBOUND_SECRET` | Postmark inbound domain, the local part (`track`), and the webhook password |
+| `ENC_KEY` | Random string |
+| `GOOGLE_CLIENT_ID/SECRET` | Google Cloud OAuth client (scopes `gmail.settings.basic` and `calendar.app.created`; enable the Gmail API and Google Calendar API) |
+| `MS_CLIENT_ID/SECRET` | Microsoft Entra app (personal and work accounts; `MailboxSettings.ReadWrite` and `Calendars.ReadWrite`) |
+
+OAuth redirect URIs to register with Google and Microsoft:
+- `<site>/api/connect/google/callback` and `<site>/api/connect/microsoft/callback` (email rule)
+- `<site>/api/calendar/google/callback` and `<site>/api/calendar/microsoft/callback` (calendar)
+
+Postmark inbound webhook URL: `https://inbound:<INBOUND_SECRET>@<site>/.netlify/functions/inbound`.
+
+**Google's limits.** `gmail.settings.basic` is a restricted scope. Until Google verifies the app, at most 100 named test users can connect Gmail. Verification for public use includes an annual third-party security assessment. Outlook, manual forwarding, CC and the simulation are unaffected.
+
+The calendar permission is not restricted, but for public use Google still reviews the app (a lighter check, no security assessment). While the Google project is in "Testing" status, Google expires its tokens after 7 days, so the calendar would need reconnecting weekly; set the project to "In production" (unverified apps show a warning screen, up to 100 users) to avoid that.
+
+## Tests
+
+`npm test` builds the core bundle and runs the tests with an in-memory store and fake email, Google and Microsoft services:
+- `tests/standalone-test.js`
+- `tests/calendar-test.js` (steps summary, Google and Outlook calendars)
+- `tests/sim-test.js`

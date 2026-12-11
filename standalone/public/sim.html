@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulation · Immigration deadline tracker</title>
+<style>
+  *{box-sizing:border-box} body{font:15px/1.5 -apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#202124;margin:0;background:#fff8e1}
+  main{max-width:780px;margin:0 auto;padding:24px 18px 60px} h1{font-size:22px;margin:0} h2{font-size:17px;margin:0 0 8px}
+  .banner{background:#f9ab00;color:#3c2a00;font-weight:700;text-align:center;padding:6px;letter-spacing:.05em}
+  .card{background:#fff;border:1px solid #e8d9a8;border-radius:10px;padding:18px;margin:14px 0} .mut{color:#5f6368;font-size:13px}
+  label{display:block;font-size:13px;color:#5f6368;margin:10px 0 3px} input{width:100%;padding:8px;border:1px solid #dadce0;border-radius:6px;font:inherit}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  button{background:#1a73e8;color:#fff;border:0;border-radius:6px;padding:9px 14px;font:inherit;font-weight:600;cursor:pointer;margin:8px 6px 0 0}
+  button.sec{background:#fff;color:#1a73e8;border:1px solid #dadce0} button.small{padding:4px 10px;font-size:13px} button.del{background:#b3261e}
+  .clock{font-size:28px;font-weight:700} .item{border-top:1px solid #f1f3f4;padding:7px 0} .crit{color:#b3261e;font-weight:700}
+  .addr{font-family:ui-monospace,Menlo,monospace;background:#f1f3f4;padding:4px 6px;border-radius:5px;word-break:break-all} .err{color:#b3261e}
+  .done{text-decoration:line-through;color:#5f6368}
+</style></head><body><div class="banner">SIMULATION · nothing here reaches a real person</div><main>
+<h1>Practice run</h1><p class="mut">Play a whole Swiss visa process in your own inbox. Fictional emails arrive with "[SIMULATION]" in the subject. Reply to them and the fictional sender answers. Fast-forward the clock to watch the reminders. <a href="/">Back to the tracker</a></p>
+<div id="err" class="err"></div><div id="app">Loading…</div></main>
+<script>
+var S=null, session=localStorage.getItem('vt_session');
+function $(i){return document.getElementById(i);} function v(i){var e=$(i);return e?e.value.trim():'';}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+async function act(p,b){$('err').textContent='';try{var r=await fetch('/api/sim/'+p,{method:b?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session},body:b?JSON.stringify(b):undefined});
+  var j=await r.json();if(!r.ok)throw new Error(j.error||'Error');S=j;draw();}catch(e){$('err').textContent=e.message;}}
+function draw(){var h='';
+ if(!S.running){
+  h='<div class="card"><h2>Your scenario</h2><div class="row"><div><label>Applicant name</label><input id="nm"></div><div><label>First work day</label><input id="st" type="date"></div></div>'+
+   '<div class="row"><div><label>Flight number</label><input id="fn" placeholder="e.g. LX17"></div><div><label>Flight arrival date</label><input id="fa" type="date"></div></div>'+
+   '<p class="mut">Country: Switzerland, L permit. Emails go only to your own address.</p><button onclick="act(\'start\',{name:v(\'nm\'),start:v(\'st\'),flightNumber:v(\'fn\'),flightArrival:v(\'fa\')})">Start simulation</button></div>';
+  $('app').innerHTML=h;return;}
+ h+='<div class="card"><div class="mut">Simulation date</div><div class="clock">'+esc(S.clock)+'</div>'+
+  '<button onclick="act(\'advance\',{days:1})">+1 day</button><button onclick="act(\'advance\',{days:7})">+1 week</button><button class="sec" onclick="act(\'advance\',{days:\'next\'})">Jump to next email</button>'+
+  '<p class="mut">Each jump sends at most one reminder email, for the new simulation date.</p></div>';
+ h+='<div class="card"><h2>Fictional emails</h2>'+S.script.map(function(e){return '<div class="item'+(e.sent?'':' mut')+'">'+(e.day?esc(e.day):'later')+' · '+esc(e.from)+'<br><b>'+esc(e.subject)+'</b>'+(e.sent?(e.canReply?(e.replied?' · you replied':' · <i>reply to it in Gmail</i>'):''):' · not yet')+'</div>';}).join('')+'</div>';
+ var f=S.flight||{};
+ h+='<div class="card"><h2>Change the flight</h2><div class="row"><div><label>Flight number</label><input id="fn2" value="'+esc(f.number)+'"></div><div><label>Arrival date</label><input id="fa2" type="date" value="'+esc(f.arrival)+'"></div></div>'+
+  '<button class="sec" onclick="act(\'update\',{name:S.applicant.name,start:S.applicant.start,flightNumber:v(\'fn2\'),flightArrival:v(\'fa2\')})">Update flight</button>'+
+  '<label>Landed? Actual arrival date</label><div class="row"><input id="aa" type="date"><button class="sec" onclick="act(\'arrival\',{date:v(\'aa\')})">Confirm arrival</button></div></div>';
+ h+='<div class="card"><h2>The timeline the tracker built</h2>'+(S.arrival?'<p class="mut">Arrival '+esc(S.arrival.date)+(S.arrival.confirmed?' (confirmed)':' (planned)')+'</p>':'')+
+  S.items.map(function(it,i){var d=it.status!=='open';return '<div class="item"><span class="'+(d?'done':'')+'">'+esc(it.due)+' · '+(it.critical?'<span class="crit">CRITICAL</span> ':'')+esc(it.title)+'</span>'+(!d&&it.id!=='confirm_arrival'?' <button class="sec small" onclick="act(\'done\',{item:S.items['+i+'].id})">Done</button>':'')+'</div>';}).join('')+'</div>';
+ var cl=S.calendar;
+ h+='<div class="card"><h2>Calendar</h2>'+(cl&&cl.status==='connected'?'<p>The deadlines are in a separate calendar called <b>'+esc(cl.name)+'</b> and move by themselves as the clock runs. Deleting the simulation removes that calendar.</p>':'<p>Put the simulated deadlines in a separate calendar called "Visa Tracker SIMULATION". Your own calendars are not touched, and deleting the simulation removes it.</p><button onclick="simCal(\'google\')">Add to Google Calendar</button><button onclick="simCal(\'microsoft\')">Add to Outlook calendar</button><details><summary>Or use a link</summary><span class="addr">'+esc(S.feedUrl)+'</span><p class="mut">Google Calendar: Other calendars + → From URL. Outlook: Add calendar → Subscribe from web.</p></details>')+'</div>';
+ if(S.outbox.length)h+='<div class="card"><h2>Emails sent to you</h2>'+S.outbox.map(function(o){return '<div class="item">'+esc(o.at.slice(0,16).replace('T',' '))+' · <b>'+esc(o.subject)+'</b>'+(o.sent?'':' (not sent: email is off)')+'</div>';}).join('')+'</div>';
+ h+='<div class="card"><h2>Finish</h2><button class="del" onclick="if(confirm(\'Delete the simulation and all its data?\'))act(\'delete\',{})">Delete simulation</button><p class="mut">Then remove the "Visa Tracker SIMULATION" calendar in your calendar app. The [SIMULATION] emails in your inbox are yours to delete or keep.</p></div>';
+ $('app').innerHTML=h;}
+if(!session)location.href='/';else act('state');
+async function simCal(p){$('err').textContent='';try{var r=await fetch('/api/sim/calendar/'+p,{headers:{Authorization:'Bearer '+session}});var j=await r.json();if(!r.ok)throw new Error(j.error||'Error');location.href=j.url;}catch(e){$('err').textContent=e.message;}}
+</script></body></html>

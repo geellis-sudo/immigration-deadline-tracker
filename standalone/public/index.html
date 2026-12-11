@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Immigration deadline tracker</title>
+<style>
+  :root{--b:#1a73e8;--line:#dadce0;--mut:#5f6368;--crit:#b3261e}
+  *{box-sizing:border-box} body{font:15px/1.5 -apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#202124;margin:0;background:#f8f9fa}
+  main{max-width:760px;margin:0 auto;padding:24px 18px 60px} h1{font-size:22px;margin:0 0 4px} h2{font-size:17px;margin:0 0 8px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px;margin:14px 0}
+  .step{display:flex;gap:10px;align-items:center;margin-bottom:8px} .n{width:26px;height:26px;border-radius:50%;background:var(--b);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none}
+  .n.ok{background:#188038} .mut{color:var(--mut);font-size:13px} label{display:block;font-size:13px;color:var(--mut);margin:10px 0 3px}
+  input,select{width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;font:inherit} .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  button{background:var(--b);color:#fff;border:0;border-radius:6px;padding:9px 14px;font:inherit;font-weight:600;cursor:pointer;margin:8px 6px 0 0}
+  button.sec{background:#fff;color:var(--b);border:1px solid var(--line)} button.small{padding:4px 10px;font-size:13px;margin:4px 0 0}
+  .addr{font-family:ui-monospace,Menlo,monospace;background:#f1f3f4;padding:6px 8px;border-radius:6px;word-break:break-all;display:inline-block}
+  .item{border-top:1px solid #f1f3f4;padding:8px 0} .crit{color:var(--crit);font-weight:700} .badge{font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px}
+  .prev{background:#fef7e0;color:#8a5a00} .live{background:#e6f4ea;color:#137333} .err{color:var(--crit);margin:8px 0} .note{background:#e8f0fe;border-radius:8px;padding:10px 12px;font-size:14px;margin-top:10px}
+  details{margin-top:8px} summary{cursor:pointer;color:var(--b)} .done{text-decoration:line-through;color:var(--mut)}
+</style></head><body><main>
+<h1>Immigration deadline tracker</h1>
+<p class="mut">Reads only emails with "Visa" in the subject that reach it, builds your timeline, and reminds you, more often as each deadline gets close.</p>
+<div id="err" class="err"></div>
+<div id="app"><div class="card">Loading…</div></div>
+</main>
+<script>
+var S=null, session=localStorage.getItem('vt_session');
+function $(id){return document.getElementById(id);} function v(id){var e=$(id);return e?e.value.trim():'';}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+async function api(path,body){
+  var r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:Object.assign({'Content-Type':'application/json'},session?{Authorization:'Bearer '+session}:{}),body:body?JSON.stringify(body):undefined});
+  var j=await r.json().catch(function(){return{error:'Network error'};});
+  if(r.status===401&&path!=='login'){localStorage.removeItem('vt_session');session=null;}
+  if(!r.ok)throw new Error(j.error||'Error'); return j;}
+async function act(path,body){$('err').textContent='';try{S=await api(path,body);draw();}catch(e){$('err').textContent=e.message;}}
+function copy(t){navigator.clipboard&&navigator.clipboard.writeText(t);}
+
+function signin(){
+  $('app').innerHTML='<div class="card"><h2>Start</h2><p>Enter the personal email address your visa emails go to. We send you a link to sign in. No password.</p>'+
+   '<label>Your email</label><input id="em" type="email" autocomplete="email"><button onclick="sendLink()">Send me a sign-in link</button><div id="sl"></div></div>';}
+async function sendLink(){$('err').textContent='';try{var r=await api('signup',{email:v('em')});
+  $('sl').innerHTML=r.sent?'<p class="note">Check your inbox for the sign-in link.</p>':'<p class="note">Preview mode: email is not switched on yet, so here is your link: <a href="'+esc(r.previewLink)+'">sign in</a></p>';}
+  catch(e){$('err').textContent=e.message;}}
+
+function stepHead(n,done,title){return '<div class="step"><div class="n'+(done?' ok':'')+'">'+(done?'✓':n)+'</div><h2 style="margin:0">'+title+'</h2></div>';}
+
+function draw(){
+  var h='', c=S.countries.filter(function(x){return x.name===S.country;})[0]||{routes:[]};
+  h+='<div class="mut">Signed in as '+esc(S.email)+' · <span class="badge '+(S.live?'live">LIVE':'prev">PREVIEW')+'</span>'+(S.paused?' <span class="badge">PAUSED</span>':'')+'</div>';
+  h+='<div class="card">'+stepHead(1,true,'Signed in')+'</div>';
+  // 2. Country, then the summary of its steps
+  h+='<div class="card">'+stepHead(2,!!S.country,'Which country is the visa for?');
+  if(!S.country){h+='<p class="mut">Waiting for your visa country.</p><select id="ct">'+S.countries.map(function(x){return '<option>'+esc(x.name)+'</option>';}).join('')+'</select><button onclick="act(\'country\',{country:v(\'ct\')})">Continue</button><p class="mut">Country not listed? Ask us; a new country is added once immigration counsel approves its steps.</p>';}
+  else{
+    var sm=S.stepsSummary;
+    h+='<p>'+esc(S.country)+(sm.approved?'':' <span class="badge prev">steps pending counsel review</span>')+'</p>';
+    h+='<div class="note">'+(S.stepsSummarySentAt?'We emailed you the summary of the '+esc(S.country)+' steps. ':'')+(sm.approved?'Approved by '+esc(sm.approvedBy||'counsel')+(sm.approvedOn?' on '+esc(sm.approvedOn):'')+'.':'<b>Pending counsel review:</b> these steps are a draft. Dates are a preview and no reminders go out until counsel approves them.')+'</div>';
+    h+='<details><summary>Summary of the steps ('+sm.steps.length+')</summary><p>'+esc(sm.overview)+'</p><ol style="padding-left:20px">'+sm.steps.map(function(st){return '<li style="margin-bottom:6px">'+(st.critical?'<span class="crit">CRITICAL</span> ':'')+esc(st.title)+'<div class="mut">'+esc(st.when)+(st.note?' · '+esc(st.note):'')+'</div></li>';}).join('')+'</ol></details>';
+  }
+  h+='</div>';
+  if(!S.country){$('app').innerHTML=h;return;}
+  // 3. Email
+  var fw=S.forwarding, fdone=fw&&fw.status==='done';
+  h+='<div class="card">'+stepHead(3,fdone,'Send your visa emails here automatically');
+  if(fdone)h+='<p>'+(fw.provider==='google'?'Gmail':'Outlook')+' forwards every email with "Visa" in the subject. Nothing else.</p>';
+  else{
+    h+='<p>Click your email service. It asks your permission to add one rule: <b>forward emails with "Visa" in the subject</b> to your private tracker address. The tracker gets permission to manage that setting only. It cannot read your email.</p>'+
+      '<button onclick="connect(\'google\')">Connect Gmail</button><button onclick="connect(\'microsoft\')">Connect Outlook / Hotmail</button>';
+    if(fw&&fw.provider==='google'&&fw.status==='add-address')h+='<div class="note"><b>One step in Gmail (Google requires you to do this yourself):</b><ol style="margin:6px 0 0 18px;padding:0"><li>Open Gmail → ⚙ Settings → See all settings → <b>Forwarding and POP/IMAP</b>.</li><li>Click <b>Add a forwarding address</b>, paste the address below, click <b>Next</b>, then <b>Proceed</b>.</li><li>That\'s it. The tracker confirms it and turns on the filter by itself. Leave forwarding itself set to "Disable"; only the Visa filter forwards.</li></ol><p><span class="addr">'+esc(S.inboundAddress)+'</span> <button class="sec small" onclick="copy(\''+esc(S.inboundAddress)+'\')">Copy</button></p></div>';
+    if(fw&&fw.status==='awaiting-confirmation')h+='<p class="note">Waiting for Google\'s confirmation email. This usually takes a minute.'+(fw.confirmLink?' If it doesn\'t finish, <a href="'+esc(fw.confirmLink)+'" target="_blank" rel="noopener">click here to confirm forwarding</a>.':'')+'</p>';
+  }
+  h+='<details><summary>Other ways to send emails in</summary><p>Your private address: <span class="addr">'+esc(S.inboundAddress)+'</span> <button class="sec small" onclick="copy(\''+esc(S.inboundAddress)+'\')">Copy</button></p><ul><li>Forward a visa email to it by hand. Keep "Visa" in the subject.</li><li>Ask the immigration office, your employer or counsel to <b>CC</b> this address.</li></ul><label>Also accept emails I forward from</label><input id="snd" type="email" placeholder="e.g. your work address"><button class="sec small" onclick="act(\'sender\',{email:v(\'snd\')})">Add</button> <span class="mut">'+esc(S.senders.join(', '))+'</span></details></div>';
+  // 4. Calendar: the tracker adds, moves and removes the events itself
+  var cl=S.calendar, cdone=cl&&cl.status==='connected';
+  h+='<div class="card">'+stepHead(4,cdone,cdone?'Deadlines are in your calendar':'Add the deadlines to your calendar?');
+  if(cdone)h+='<p>Your '+(cl.provider==='google'?'Google':'Outlook')+' calendar has a calendar called <b>'+esc(cl.name)+'</b>'+(cl.events?' with '+cl.events+' entries':'')+'. The tracker adds, moves and removes deadlines there by itself. Nothing to accept.</p><button class="sec small" onclick="if(confirm(\'Remove the tracker\\\'s calendar and its permission?\'))act(\'calendar/disconnect\',{})">Disconnect calendar</button>';
+  else{
+    if(cl&&cl.status==='reconnect')h+='<p class="note">Your calendar permission expired. Click your calendar below to reconnect it.</p>';
+    h+='<p>Click your calendar and say yes. The tracker makes its own calendar called <b>Immigration deadlines</b> and keeps every date in it current. It cannot see or change your other calendars or events.</p>'+
+      '<button onclick="calConnect(\'google\')">Add to Google Calendar</button><button onclick="calConnect(\'microsoft\')">Add to Outlook calendar</button>';
+    h+='<details><summary>Other calendars (Apple, or if you prefer a link)</summary><p>Add this private link once; it updates by itself.</p><p><span class="addr">'+esc(S.feedUrl)+'</span> <button class="sec small" onclick="copy(\''+esc(S.feedUrl)+'\')">Copy</button></p><p class="mut"><b>iPhone / Mac:</b> <a href="'+esc(S.feedUrl.replace(/^https?:/,'webcal:'))+'">tap here</a>. <b>Outlook:</b> Add calendar → Subscribe from web. <b>Google:</b> Other calendars + → From URL.</p></details>';
+  }
+  h+='</div>';
+  // 5. Applicant
+  var a=S.applicant||{}, f=S.flight||{};
+  h+='<div class="card">'+stepHead(5,!!a.name,'About the move');
+  h+='<div class="row"><div><label>Your name</label><input id="nm" value="'+esc(a.name)+'"></div><div><label>Authority reference (if you have one)</label><input id="rf" value="'+esc(a.reference)+'"></div></div>';
+  h+='<label>Permit type (if known)</label><select id="rt"><option value="">Not sure yet</option>'+c.routes.map(function(r){return '<option value="'+esc(r.id)+'"'+(a.route===r.id?' selected':'')+'>'+esc(r.label)+'</option>';}).join('')+'</select>';
+  h+='<div class="row"><div><label>First work day</label><input id="st" type="date" value="'+esc(a.start)+'"></div><div><label>Assignment end</label><input id="en" type="date" value="'+esc(a.end)+'"></div></div>';
+  h+='<div class="row"><div><label>Flight number</label><input id="fn" value="'+esc(f.number)+'"></div><div><label>Flight arrival date</label><input id="fa" type="date" value="'+esc(f.arrival)+'"></div></div>';
+  h+='<label>Also send updates to (e.g. HR at your employer)</label>'+[0,1,2].map(function(i){return '<input id="e'+i+'" type="email" style="margin-top:4px" value="'+esc(S.contacts[i]||'')+'">';}).join('');
+  h+='<button onclick="saveApplicant()">Save</button></div>';
+  // 6. Timeline
+  if(S.items.length){
+    h+='<div class="card">'+stepHead(6,false,'Your timeline');
+    if(S.arrival)h+='<p class="mut">Arrival: '+esc(S.arrival.date)+(S.arrival.confirmed?' (confirmed)':' (planned)')+'</p>';
+    h+='<h2 style="font-size:15px">Today</h2>'+(S.today.length?S.today.map(function(t){return '<div class="item'+(/CRITICAL/.test(t)?' crit':'')+'">'+esc(t)+'</div>';}).join(''):'<p class="mut">Nothing needs attention today.</p>');
+    h+='<h2 style="font-size:15px;margin-top:14px">All steps</h2>';
+    S.items.forEach(function(it,i){var d=it.status!=='open';h+='<div class="item"><span class="'+(d?'done':'')+'">'+esc(it.due)+' · '+(it.critical?'<span class="crit">CRITICAL</span> ':'')+esc(it.title)+'</span>'+(it.basis&&!d?'<div class="mut">'+esc(it.basis)+'</div>':'')+(!d&&it.id!=='confirm_arrival'?'<br><button class="sec small" onclick="act(\'done\',{item:S.items['+i+'].id})">Done</button>':'')+'</div>';});
+    h+='<label>Landed? Actual arrival date</label><div class="row"><input id="aa" type="date"><button class="sec" onclick="act(\'arrival\',{date:v(\'aa\')})">Confirm arrival</button></div></div>';
+  }
+  // 7. Go live
+  h+='<div class="card">'+stepHead(7,S.live,S.live?'Reminders are on':'Turn on reminders');
+  if(!S.live)h+='<p>Until you turn them on, nothing is emailed. You can see below exactly what would be sent.</p><button onclick="act(\'live\',{live:true})">Turn on reminders</button>';
+  else h+='<button class="sec" onclick="act(\'pause\',{paused:'+(!S.paused)+'})">'+(S.paused?'Resume':'Pause')+' reminders</button><button class="sec" onclick="act(\'live\',{live:false})">Back to preview</button>';
+  if(!S.sendingEnabled)h+='<p class="mut">Email sending is not switched on for this site yet. Everything stays in the preview below.</p>';
+  if(S.outbox.length)h+='<details><summary>Emails '+(S.live&&S.sendingEnabled?'sent':'that would be sent')+' ('+S.outbox.length+')</summary>'+S.outbox.map(function(o){return '<div class="item"><b>'+esc(o.subject)+'</b> → '+esc(o.to)+(o.sent?'':' <span class="badge prev">not sent</span>')+'<pre style="white-space:pre-wrap;font-size:12px">'+esc(o.text)+'</pre></div>';}).join('')+'</details>';
+  if(S.log.length)h+='<details><summary>Recent activity</summary>'+S.log.map(function(l){return '<div class="item mut">'+esc(l.at.slice(0,16).replace('T',' '))+' '+esc(l.text)+'</div>';}).join('')+'</details>';
+  h+='</div><p class="mut"><a href="/sim.html">Practice run (simulation)</a> · <a href="#" onclick="delAcct();return false">Delete my account and all my data</a> · <a href="#" onclick="localStorage.removeItem(\'vt_session\');location.reload();return false">Sign out</a></p>';
+  $('app').innerHTML=h;}
+
+function saveApplicant(){act('applicant',{name:v('nm'),reference:v('rf'),route:v('rt'),start:v('st'),end:v('en'),flightNumber:v('fn'),flightArrival:v('fa'),emails:[v('e0'),v('e1'),v('e2')]});}
+async function calConnect(p){$('err').textContent='';try{var r=await api('calendar/'+p);location.href=r.url;}catch(e){$('err').textContent=e.message;}}
+async function connect(p){$('err').textContent='';try{var r=await api('connect/'+p);location.href=r.url;}catch(e){$('err').textContent=e.message;}}
+async function delAcct(){if(!confirm('Delete your account and everything stored for it? This cannot be undone.'))return;try{await api('delete',{});}catch(e){} localStorage.removeItem('vt_session');location.href='/';}
+
+(async function(){
+  var q=new URLSearchParams(location.search);
+  if(q.get('login')){try{var r=await api('login',{token:q.get('login')});session=r.session;localStorage.setItem('vt_session',session);}catch(e){$('err').textContent=e.message;} history.replaceState(null,'','/');}
+  if(q.get('connect')==='cancelled'){$('err').textContent='Permission was not given, so no rule was created.';history.replaceState(null,'','/');}
+  if(q.get('calendar')==='cancelled'){$('err').textContent='Permission was not given, so nothing was added to your calendar.';history.replaceState(null,'','/');}
+  else if(q.get('calendar'))history.replaceState(null,'','/');
+  if(!session)return signin();
+  try{S=await api('state');draw();}catch(e){signin();}
+})();
+</script></body></html>

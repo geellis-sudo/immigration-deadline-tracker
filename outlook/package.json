@@ -1,0 +1,16 @@
+{
+  "name": "visa-tracker-outlook",
+  "version": "1.0.0",
+  "description": "Visa Tracker for Microsoft 365: reads a dedicated 'Visa' mailbox via Microsoft Graph, keeps a Visa Tracker calendar and sends a daily reminder digest.",
+  "private": true,
+  "main": "src/functions/*.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node build.js",
+    "preview": "node cli.js preview",
+    "test": "node tests/mock-graph-test.js"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.5.0"
+  }
+}
