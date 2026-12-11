@@ -49,11 +49,11 @@ const pm = (o) => Object.assign({ MessageID: 'm' + Math.random(), FromFull: { Em
   let a, st;
 
   // Sign-up: link emailed (system mail) and sign-in works once.
-  const r = await app.signup('Jane@Gmail.com');
+  const r = await app.signup('Jane@Gmail.com', { notice: true, confirm: true });
   assert.ok(r.sent && /\/\?login=/.test(sent[0].text) && !/visa/i.test(sent[0].subject));
   const token = sent[0].text.match(/login=([\w-]+)/)[1];
   let { session } = await app.login(token);
-  const relogin = async () => { sent.length = 0; await app.signup('jane@gmail.com'); session = (await app.login(sent[0].text.match(/login=([\w-]+)/)[1])).session; sent.length = 0; };
+  const relogin = async () => { sent.length = 0; await app.signup('jane@gmail.com', { notice: true, confirm: true }); session = (await app.login(sent[0].text.match(/login=([\w-]+)/)[1])).session; sent.length = 0; };
   await assert.rejects(app.login(token), /expired/);
   a = await app.auth(session);
   st = app.state(a);
@@ -150,7 +150,7 @@ const pm = (o) => Object.assign({ MessageID: 'm' + Math.random(), FromFull: { Em
 
   // Draft process: cannot go live until counsel approves.
   const draft = make({ ruleFiles: true, store: memoryStore() });
-  await draft.app.signup('b@x.test');
+  await draft.app.signup('b@x.test', { notice: true, confirm: true });
   const t2 = sent.find(m => m.to === 'b@x.test').text.match(/login=([\w-]+)/)[1];
   const s2 = (await draft.app.login(t2)).session;
   let b = await draft.app.auth(s2); await draft.app.setCountry(b, 'Switzerland');
@@ -158,7 +158,7 @@ const pm = (o) => Object.assign({ MessageID: 'm' + Math.random(), FromFull: { Em
 
   // Email sending switched off for the site: sign-in link shown on screen instead.
   const off = make({ env: { SEND_EMAIL: 'false' } });
-  const r3 = await off.app.signup('c@x.test');
+  const r3 = await off.app.signup('c@x.test', { notice: true, confirm: true });
   assert.ok(!r3.sent && /login=/.test(r3.previewLink));
 
   // Delete: everything goes.

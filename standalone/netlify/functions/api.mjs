@@ -24,7 +24,7 @@ export default async (req) => {
       return Response.redirect(new URL((acct.simulation ? '/sim.html' : '/') + '?calendar=' + cc[1], url).toString(), 302);
     }
     const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
-    if (path === 'signup') return J(await app.signup(body.email));
+    if (path === 'signup') return J(await app.signup(body.email, body.ack));
     if (path === 'login') return J(await app.login(body.token));
     const a = await app.auth((req.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''));
     const go = path.match(/^connect\/(google|microsoft)$/);

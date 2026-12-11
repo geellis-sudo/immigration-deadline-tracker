@@ -12,7 +12,7 @@ const store = memoryStore(), mailer = createMailer(env, async (m) => sent.push(m
 const app = createApp({ store, mailer, core, env }), sim = createSim({ store, mailer, core, env });
 
 (async () => {
-  await app.signup('alex@example.com');
+  await app.signup('alex@example.com', { notice: true, confirm: true });
   const session = (await app.login(sent[0].text.match(/login=([\w-]+)/)[1])).session;
   sent.length = 0;
   let a = await app.auth(session);

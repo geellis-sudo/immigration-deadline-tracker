@@ -33,10 +33,27 @@ async function api(path,body){
 async function act(path,body){$('err').textContent='';try{S=await api(path,body);draw();}catch(e){$('err').textContent=e.message;}}
 function copy(t){navigator.clipboard&&navigator.clipboard.writeText(t);}
 
+// Before sign-up: the notice (checkbox + "I agree"), then "Just making sure" (Yes, I understand). Both times are recorded.
+var ACK={notice:null,confirm:null};
 function signin(){
+  if(!ACK.notice||!ACK.confirm)return notice();
   $('app').innerHTML='<div class="card"><h2>Start</h2><p>Enter the personal email address your visa emails go to. We send you a link to sign in. No password.</p>'+
    '<label>Your email</label><input id="em" type="email" autocomplete="email"><button onclick="sendLink()">Send me a sign-in link</button><div id="sl"></div></div>';}
-async function sendLink(){$('err').textContent='';try{var r=await api('signup',{email:v('em')});
+function notice(){
+  $('app').innerHTML='<div class="card" style="border-color:#b3261e"><p><b>Important: please read before continuing.</b> The visa steps, requirements, dates and deadlines in this tool are gathered automatically by an artificial intelligence (AI) model from publicly available sources, such as government and embassy websites. This information has <b>not</b> been reviewed, verified or approved by an attorney, and it may be incomplete, out of date or wrong for your situation. Immigration rules change often and depend on individual facts. Nothing in this tool constitutes, or is intended to constitute, legal advice, and using it does not create an attorney-client relationship. You are responsible for confirming every requirement and deadline with the relevant authorities or a qualified immigration attorney.</p>'+
+   '<label style="display:flex;gap:8px;align-items:center;color:#202124;font-size:15px"><input id="ack1" type="checkbox" style="width:auto" onchange="$(\'agree\').disabled=!this.checked;$(\'agree\').style.opacity=this.checked?1:.5"> I have read and understand this notice.</label>'+
+   '<button id="agree" disabled style="opacity:.5" onclick="agree()">I agree</button></div>';}
+function agree(){
+  if(!$('ack1').checked)return; ACK.notice=new Date().toISOString();
+  var d=document.createElement('div'); d.id='modal';
+  d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:18px';
+  d.innerHTML='<div class="card" style="max-width:460px"><p><b>Just making sure:</b> you understand that nothing here is legal advice, and that you should check important steps and deadlines with a qualified immigration attorney?</p>'+
+   '<button onclick="confirmAck(true)">Yes, I understand</button><button class="sec" onclick="confirmAck(false)">Go back</button></div>';
+  document.body.appendChild(d);}
+function confirmAck(yes){var m=$('modal'); if(m)m.remove();
+  if(!yes){ACK.notice=null;return notice();}
+  ACK.confirm=new Date().toISOString(); signin();}
+async function sendLink(){$('err').textContent='';try{var r=await api('signup',{email:v('em'),ack:ACK});
   $('sl').innerHTML=r.sent?'<p class="note">Check your inbox for the sign-in link.</p>':'<p class="note">Preview mode: email is not switched on yet, so here is your link: <a href="'+esc(r.previewLink)+'">sign in</a></p>';}
   catch(e){$('err').textContent=e.message;}}
 

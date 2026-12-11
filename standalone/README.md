@@ -6,8 +6,8 @@ It reuses the shared core in `../src`: country rules, date reading, planning, es
 
 ## What a user does
 
-1. Open the site, enter their email, and click the sign-in link they receive. There is no password.
-2. Pick the visa country. The summary of that country's steps appears on the page and is emailed to them straight away (subject "Your <country> immigration steps"). If counsel has not approved the steps yet, it says "pending counsel review".
+1. Open the site and read the notice (the steps are AI-gathered from public sources, not reviewed by an attorney, not legal advice). They tick the box and click **I agree**, then confirm **Yes, I understand**. Both times are stored with the account. Then they enter their email and click the sign-in link they receive. There is no password.
+2. Pick the visa country. The summary of that country's steps appears on the page and is emailed to them straight away (subject "Your immigration steps summary for <country>", with the summary attached and a note that it is AI-generated, not reviewed by an attorney and not legal advice).
 3. Click **Connect Gmail** or **Connect Outlook / Hotmail**. One permission screen follows, and the tracker creates the "forward Visa emails" rule itself.
    - **Outlook.com / Microsoft 365:** that is all. The permission is `MailboxSettings.ReadWrite`, which manages rules only and cannot read mail.
    - **Gmail:** Google does not let outside apps add a forwarding address, so the user pastes the tracker address once in Gmail's settings. The tracker confirms Google's verification email by itself and then creates the filter. The permission is `gmail.settings.basic`, which manages settings only and cannot read mail.

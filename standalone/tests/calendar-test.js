@@ -55,20 +55,33 @@ function make(ruleFiles) {
   return createApp({ store, mailer, core: loadCore({ useRuleFiles: ruleFiles }), env, now, calendar: createCalendarSync({ env, http }) });
 }
 async function signedIn(app, email) {
-  sent.length = 0; await app.signup(email);
+  sent.length = 0; await app.signup(email, { notice: true, confirm: true });
   const s = (await app.login(sent[0].text.match(/login=([\w-]+)/)[1])).session; sent.length = 0;
   return () => app.auth(s);
 }
 const events = (provider, cal) => Object.values((provider === 'google' ? fake.google : fake.microsoft)[cal].events);
 
 (async () => {
+  // ---- Notice: both acknowledgments required, and recorded ----------------
+  const gate = make(false);
+  await assert.rejects(gate.signup('x@example.com'), /notice/);
+  await assert.rejects(gate.signup('x@example.com', { notice: '2027-01-05T11:59:00Z' }), /notice/);
+  sent.length = 0;
+  await gate.signup('x@example.com', { notice: '2027-01-05T11:59:00Z', confirm: '2027-01-05T11:59:30Z' });
+  const xs = (await gate.login(sent[0].text.match(/login=([\w-]+)/)[1])).session;
+  const ack = gate.state(await gate.auth(xs)).acknowledged;
+  assert.ok(ack && ack.noticeAgreedAt === '2027-01-05T11:59:00.000Z' && ack.confirmedAt === '2027-01-05T11:59:30.000Z' && ack.recordedAt && ack.version);
+
   // ---- Steps summary right after the country is chosen -------------------
   const app = make(false);
   const me = await signedIn(app, 'jane@gmail.com');
   let st = await app.setCountry(await me(), 'Switzerland');
   assert.strictEqual(sent.length, 1, 'summary emailed once');
-  assert.ok(/^Your Switzerland immigration steps/.test(sent[0].subject) && !/visa/i.test(sent[0].subject));
-  assert.ok(/CRITICAL: /.test(sent[0].text) && /When: \d+ (weeks?|days?) (before|after) /.test(sent[0].text), 'steps with timing');
+  assert.strictEqual(sent[0].subject, 'Your immigration steps summary for Switzerland');
+  assert.ok(/^Attached is a summary of the steps for your Switzerland work visa, for your records\./.test(sent[0].text) &&
+            /has not been reviewed by an attorney\. It is not legal advice\./.test(sent[0].text) && /visa applications to Switzerland\.$/.test(sent[0].text));
+  const att = sent[0].attachments[0].content;
+  assert.ok(/CRITICAL: /.test(att) && /When: \d+ (weeks?|days?) (before|after) /.test(att) && /not been reviewed by an attorney/.test(att), 'steps with timing in the attachment');
   assert.ok(st.stepsSummary.steps.length > 10 && st.stepsSummarySentAt);
   await app.setCountry(await me(), 'Switzerland');
   assert.strictEqual(sent.length, 1, 'not re-sent when the same country is chosen again');
@@ -77,7 +90,7 @@ const events = (provider, cal) => Object.values((provider === 'google' ? fake.go
   const draftApp = make(true);
   const dme = await signedIn(draftApp, 'dee@example.com');
   st = await draftApp.setCountry(await dme(), 'Switzerland');
-  assert.ok(/pending counsel review/.test(sent[0].subject) && /PENDING COUNSEL REVIEW/.test(sent[0].text) && !st.stepsSummary.approved);
+  assert.ok(/PENDING COUNSEL REVIEW/.test(sent[0].attachments[0].content) && !st.stepsSummary.approved);
 
   // ---- Google Calendar: narrow permission, own calendar, automatic updates
   let a = await me();
