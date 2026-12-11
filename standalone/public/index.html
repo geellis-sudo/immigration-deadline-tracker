@@ -65,11 +65,11 @@ function draw(){
   h+='<div class="card">'+stepHead(1,true,'Signed in')+'</div>';
   // 2. Country, then the summary of its steps
   h+='<div class="card">'+stepHead(2,!!S.country,'Which country is the visa for?');
-  if(!S.country){h+='<p class="mut">Waiting for your visa country.</p><select id="ct">'+S.countries.map(function(x){return '<option>'+esc(x.name)+'</option>';}).join('')+'</select><button onclick="act(\'country\',{country:v(\'ct\')})">Continue</button><p class="mut">Country not listed? Ask us; a new country is added once immigration counsel approves its steps.</p>';}
+  if(!S.country){h+='<p class="mut">Waiting for your visa country.</p><select id="ct">'+S.countries.map(function(x){return '<option>'+esc(x.name)+'</option>';}).join('')+'</select><button onclick="act(\'country\',{country:v(\'ct\')})">Continue</button><p class="mut">Country not listed? Ask us to add it.</p>';}
   else{
     var sm=S.stepsSummary;
-    h+='<p>'+esc(S.country)+(sm.approved?'':' <span class="badge prev">steps pending counsel review</span>')+'</p>';
-    h+='<div class="note">'+(S.stepsSummarySentAt?'We emailed you the summary of the '+esc(S.country)+' steps. ':'')+(sm.approved?'Approved by '+esc(sm.approvedBy||'counsel')+(sm.approvedOn?' on '+esc(sm.approvedOn):'')+'.':'<b>Pending counsel review:</b> these steps are a draft. Dates are a preview and no reminders go out until counsel approves them.')+'</div>';
+    h+='<p>'+esc(S.country)+'</p>';
+    h+='<div class="note">'+(S.stepsSummarySentAt?'We emailed you the summary of the '+esc(S.country)+' steps, for your records. ':'')+'They were gathered by AI from public sources and are not legal advice. You may want to share them with an immigration attorney.</div>';
     h+='<details><summary>Summary of the steps ('+sm.steps.length+')</summary><p>'+esc(sm.overview)+'</p><ol style="padding-left:20px">'+sm.steps.map(function(st){return '<li style="margin-bottom:6px">'+(st.critical?'<span class="crit">CRITICAL</span> ':'')+esc(st.title)+'<div class="mut">'+esc(st.when)+(st.note?' · '+esc(st.note):'')+'</div></li>';}).join('')+'</ol></details>';
   }
   h+='</div>';

@@ -86,11 +86,11 @@ const events = (provider, cal) => Object.values((provider === 'google' ? fake.go
   await app.setCountry(await me(), 'Switzerland');
   assert.strictEqual(sent.length, 1, 'not re-sent when the same country is chosen again');
 
-  // Draft process: summary is flagged as pending counsel review, also in preview mode.
+  // Researched (unreviewed) process: no "pending review" flags anywhere.
   const draftApp = make(true);
   const dme = await signedIn(draftApp, 'dee@example.com');
   st = await draftApp.setCountry(await dme(), 'Switzerland');
-  assert.ok(/PENDING COUNSEL REVIEW/.test(sent[0].attachments[0].content) && !st.stepsSummary.approved);
+  assert.ok(!/PENDING COUNSEL|DRAFT/.test(sent[0].attachments[0].content) && st.stepsSummary.steps.length > 10);
 
   // ---- Google Calendar: narrow permission, own calendar, automatic updates
   let a = await me();
@@ -133,7 +133,7 @@ const events = (provider, cal) => Object.values((provider === 'google' ? fake.go
   st = await app.calendarDisconnect(await me());
   assert.ok(!fake.google[gcal] && fake.revoked === 1 && !st.calendar);
 
-  // ---- Outlook calendar; draft dates are labelled DRAFT -----------------
+  // ---- Outlook calendar (researched process, no DRAFT labels) -----------
   a = await dme();
   const mUrl = decodeURIComponent(draftApp.calendarConnectUrl(a, 'microsoft'));
   assert.ok(mUrl.includes('Calendars.ReadWrite') && !mUrl.includes('Mail.'));
@@ -141,8 +141,8 @@ const events = (provider, cal) => Object.values((provider === 'google' ? fake.go
   const mcal = a.calendar.calendarId;
   await draftApp.saveApplicant(await dme(), { name: 'Dee', route: 'L_permit', start: '2027-06-01', flightArrival: '2027-05-28' });
   const mev = events('microsoft', mcal);
-  assert.ok(mev.length > 5 && mev.every(e => /^DRAFT: /.test(e.subject) && e.isAllDay && e.reminderMinutesBeforeStart >= 0));
-  // Daily run keeps it current even in preview (draft) and rotates the refresh token.
+  assert.ok(mev.length > 5 && mev.every(e => !/DRAFT/.test(e.subject) && e.isAllDay && e.reminderMinutesBeforeStart >= 0));
+  // Daily run keeps it current and rotates the refresh token.
   clock = new Date('2027-02-01T12:00:00Z');
   const sealedBefore = (await dme()).calendar.sealed;
   await draftApp.dailyFor(await dme());
@@ -154,5 +154,5 @@ const events = (provider, cal) => Object.values((provider === 'google' ? fake.go
   // Deleting the account still works when the calendar cannot be reached.
   assert.ok((await draftApp.deleteAccount(await dme())).deleted);
 
-  console.log('calendar test passed: steps summary on country choice (draft flagged), Google + Outlook own calendar, add/move/remove, re-add after manual delete, no invites when connected, rotate token, disconnect');
+  console.log('calendar test passed: steps summary on country choice (no approval gate), Google + Outlook own calendar, add/move/remove, re-add after manual delete, no invites when connected, rotate token, disconnect');
 })().catch(e => { console.error(e); process.exit(1); });

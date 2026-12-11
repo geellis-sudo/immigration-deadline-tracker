@@ -1,8 +1,8 @@
 # Immigration deadline tracker: standalone (hosted) version
 
-People sign up with their personal email, pick the visa country, enter the applicant and flight, and let their mailbox forward emails with "Visa" in the subject to a private tracker address. The tracker builds the timeline from the approved country process and sends escalating reminders, calendar entries and updates. It needs no install, no IT and no access to anyone's firm systems.
+People sign up with their personal email, pick the visa country, enter the applicant and flight, and let their mailbox forward emails with "Visa" in the subject to a private tracker address. The tracker builds the timeline from the researched country process and sends escalating reminders, calendar entries and updates. It needs no install, no IT and no access to anyone's firm systems.
 
-It reuses the shared core in `../src`: country rules, date reading, planning, escalation, critical post-arrival steps, flight and arrival handling, and counsel approval.
+It reuses the shared core in `../src`: country rules, date reading, planning, escalation, critical post-arrival steps, and flight and arrival handling.
 
 ## What a user does
 
@@ -32,7 +32,7 @@ The **Practice run** page (`/sim.html`) plays a whole Swiss process in the user'
 - **Only "Visa" emails are read.** Anything else is dropped unread. Simulation emails never feed a real timeline.
 - **Only the user's own mail is accepted.** That means mail they sent or forwarded, mail addressed to them (auto-forward), or mail they were CC'd on. Mail to an unknown address is ignored.
 - **Outgoing email is off for the whole site until `SEND_EMAIL=true`, and off for each user until they turn reminders on.** Outgoing subjects never contain "visa", so the tracker can't loop on its own mail.
-- **Draft processes cannot go live.** A country's process must be approved by counsel first (`../research/approve-rules.mjs`).
+- **No approval gate.** The researched steps drive the timeline and reminders as soon as the person has accepted the two-step notice at sign-up (AI-gathered, not reviewed by an attorney, not legal advice). The summary email only suggests they may share the steps with an immigration attorney.
 - **Little data is kept.** Stored per account:
   - email address
   - country

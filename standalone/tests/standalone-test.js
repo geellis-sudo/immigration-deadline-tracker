@@ -148,13 +148,13 @@ const pm = (o) => Object.assign({ MessageID: 'm' + Math.random(), FromFull: { Em
   assert.ok(/BEGIN:VCALENDAR/.test(feed) && /CRITICAL: Capture biometrics/.test(feed) && !/Register with the residents/.test(feed.replace(/Book registration[^\r]*/g, '')));
   await assert.rejects(app.calendarFeed('wrong.ics'));
 
-  // Draft process: cannot go live until counsel approves.
+  // Researched (unreviewed) process: goes live without any counsel approval.
   const draft = make({ ruleFiles: true, store: memoryStore() });
   await draft.app.signup('b@x.test', { notice: true, confirm: true });
   const t2 = sent.find(m => m.to === 'b@x.test').text.match(/login=([\w-]+)/)[1];
   const s2 = (await draft.app.login(t2)).session;
   let b = await draft.app.auth(s2); await draft.app.setCountry(b, 'Switzerland');
-  await assert.rejects(draft.app.setLive(b, true), /counsel/);
+  assert.strictEqual((await draft.app.setLive(b, true)).live, true);
 
   // Email sending switched off for the site: sign-in link shown on screen instead.
   const off = make({ env: { SEND_EMAIL: 'false' } });
@@ -166,5 +166,5 @@ const pm = (o) => Object.assign({ MessageID: 'm' + Math.random(), FromFull: { Em
   await assert.rejects(app.auth(session));
   assert.deepStrictEqual((await store.list('')).filter(k => !k.startsWith('login/')), []);
 
-  console.log('standalone test passed: sign-up, Outlook rule, Gmail filter with auto-confirmation, subject/sender locks, flight-driven invites, preview gate, counsel gate, feed, delete');
+  console.log('standalone test passed: sign-up, Outlook rule, Gmail filter with auto-confirmation, subject/sender locks, flight-driven invites, preview gate, no approval gate, feed, delete');
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

@@ -1,6 +1,6 @@
 // The standalone tracker. People sign up with their email, pick the visa
 // country, add the applicant and flight, and forward their visa emails to a
-// private address. The tracker builds the timeline from the approved country
+// private address. The tracker builds the timeline from the researched country
 // process and sends escalating reminders, calendar entries and updates.
 //
 // Everything here is plain logic over a store, a mailer and the shared core,
@@ -105,16 +105,15 @@ function createApp({ store, mailer, core, env, now, forwarding, calendar }) {
     return w.days === 0 ? 'on ' + anchor : amount + (w.days < 0 ? ' before ' : ' after ') + anchor;
   }
   function stepsSummary(a) {
-    const r = rules(a), approved = core.rulesApproved(r), rv = r.review || {};
-    return { country: a.country, approved, approvedBy: rv.approvedBy || null, approvedOn: rv.approvedOn || null, overview: r.summary || '',
+    // No counsel-approval gate: the two acknowledgments at sign-up are the cover; review by an attorney is only suggested.
+    const r = rules(a);
+    return { country: a.country, overview: r.summary || '',
       routes: Object.keys(r.routes).map(id => r.routes[id]),
       steps: r.steps.map(st => ({ title: st.title, when: whenText(r, st.when), critical: !!st.critical, difficulty: st.difficulty, note: st.note || '' })) };
   }
   function stepsSummaryText(sum) {
     const lines = [];
-    lines.push(sum.approved ? 'Approved by ' + (sum.approvedBy || 'counsel') + (sum.approvedOn ? ' on ' + sum.approvedOn : '') + '.'
-      : 'PENDING COUNSEL REVIEW: this is a draft. Dates are a preview only and no reminders go out until immigration counsel approves it.');
-    lines.push('', sum.overview, '', 'Permit routes:'); sum.routes.forEach(x => lines.push('- ' + x));
+    lines.push(sum.overview, '', 'Permit routes:'); sum.routes.forEach(x => lines.push('- ' + x));
     lines.push('', 'Steps (CRITICAL = must not be missed):');
     sum.steps.forEach((st, i) => lines.push((i + 1) + '. ' + (st.critical ? 'CRITICAL: ' : '') + st.title + '\n   When: ' + st.when + (st.note ? '\n   ' + st.note : '')));
     lines.push('', 'Your exact dates appear once you add the first work day and flight, and update as emails arrive: ' + base + '/');
@@ -136,13 +135,12 @@ function createApp({ store, mailer, core, env, now, forwarding, calendar }) {
   // ---------- Events for the calendar (feed and connected calendar) -------
   function calendarEvents(a) {
     if (!a.country || !a.matter) return [];
-    const r = rules(a), draft = !core.rulesApproved(r), events = [];
+    const r = rules(a), events = [];
     refreshTravel(a);
     core.buildPlan(r, a.matter).filter(it => it.status === 'open' && it.due).forEach(it => {
       core.calendarEntries(r, a.matter, it).forEach(e => events.push({
         key: e.key, uid: e.key.replace(/[^A-Za-z0-9#_-]/g, '_') + '.' + a.id + '@tracker', date: e.date,
-        title: (draft ? 'DRAFT: ' : '') + e.title,
-        description: (draft ? 'Draft date: the steps are waiting for counsel\'s review.\n\n' : '') + (e.description || ''),
+        title: e.title, description: e.description || '',
         alarmsDays: (e.popupMinutes || []).map(m => Math.round((m + 540) / 1440))
       }));
     });
@@ -172,7 +170,7 @@ function createApp({ store, mailer, core, env, now, forwarding, calendar }) {
         events: Object.keys(a.calendar.events || {}).length } : null,
       stepsSummary: a.country ? stepsSummary(a) : null, stepsSummarySentAt: a.stepsSummarySentAt || null,
       countries: core.availableCountries().map(n => { const r = core.countryRules(n); return {
-        name: n, approved: core.rulesApproved(r), routes: Object.keys(r.routes).map(id => ({ id, label: r.routes[id] })) }; }),
+        name: n, routes: Object.keys(r.routes).map(id => ({ id, label: r.routes[id] })) }; }),
       applicant: a.applicant, flight: a.profile ? { number: a.profile.flight_number || '', arrival: a.profile.flight_arrival_date || '',
         actual: a.profile.actual_arrival_date || '' } : {},
       contacts: [1, 2, 3].map(i => a.profile['contact_' + i + '_email'] || '').filter(Boolean),
@@ -180,7 +178,6 @@ function createApp({ store, mailer, core, env, now, forwarding, calendar }) {
     };
     if (!a.country || !a.matter) return out;
     const r = rules(a);
-    out.approved = core.rulesApproved(r);
     refreshTravel(a);
     const plan = core.buildPlan(r, a.matter);
     out.arrival = core.arrivalInfo(a.matter);
@@ -245,7 +242,6 @@ function createApp({ store, mailer, core, env, now, forwarding, calendar }) {
   async function setLive(a, live) {
     if (live) {
       if (!a.country) throw httpError(400, 'Choose the visa country first.');
-      if (!core.rulesApproved(rules(a))) throw httpError(409, 'The ' + a.country + ' process is waiting for counsel\'s approval. Until then the tracker stays in preview.');
     }
     a.live = !!live; await save(a); return state(a);
   }
@@ -341,7 +337,6 @@ function createApp({ store, mailer, core, env, now, forwarding, calendar }) {
     if (!a.country || !a.matter || a.paused) return { skipped: true };
     const r = rules(a);
     await syncCalendar(a); // the person's own calendar stays current, in preview too
-    if (!core.rulesApproved(r)) { await save(a); return { skipped: 'draft process' }; }
     refreshTravel(a);
     const plan = core.buildPlan(r, a.matter);
     const t = today();
