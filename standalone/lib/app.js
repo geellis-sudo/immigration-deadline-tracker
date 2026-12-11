@@ -22,7 +22,7 @@ const CONFIRM_TEXT = 'Just making sure: you understand that nothing here is lega
 
 function httpError(status, message) { const e = new Error(message); e.status = status; return e; }
 
-function createApp({ store, mailer, core, env, now, forwarding, calendar }) {
+function createApp({ store, mailer, core, env, now, forwarding, calendar, extractor }) {
   env = env || {};
   now = now || (() => new Date());
   const base = (env.BASE_URL || 'http://localhost:8888').replace(/\/$/, '');
@@ -93,12 +93,23 @@ function createApp({ store, mailer, core, env, now, forwarding, calendar }) {
     if (!a.matter) return [];
     return core.applyTravel(a.matter, profileFor(a), today());
   }
-  function rules(a) { return core.countryRules(a.country); }
+  // The country's researched steps, plus the person's own changes (added,
+  // changed and removed steps, from the page or from an attorney's email).
+  function rules(a) {
+    const base = core.countryRules(a.country), ed = a.stepEdits;
+    if (!ed) return base;
+    // Shallow copy: the rule set holds RegExps (email patterns) that must stay intact.
+    return Object.assign({}, base, { steps: base.steps.map(st => ed.changed[st.id] ? Object.assign({}, st, ed.changed[st.id]) : st)
+      .concat(ed.added.map(x => Object.assign({}, x))) });
+  }
+  const removedSet = (a) => new Set((a.stepEdits || {}).removed || []);
+  function planFor(a, r) { const rm = removedSet(a); return core.buildPlan(r, a.matter).filter(it => !rm.has(it.id)); }
 
   // ---------- Summary of the country's steps ------------------------------
   const ANCHORS = { target_start: 'the first work day', target_end: 'the end of the assignment', arrival: 'arrival in the country' };
   function whenText(r, w) {
     if (!w) return 'when the authorities send the date';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(w.from || '')) return 'on ' + w.from;
     const anchor = ANCHORS[w.from] || ('"' + ((r.steps.find(x => x.id === w.from) || {}).title || w.from) + '"');
     const n = Math.abs(w.days), unit = w.businessDays ? 'working day' : 'day';
     const amount = !w.businessDays && n >= 14 && n % 7 === 0 ? (n / 7) + ' week' + (n / 7 === 1 ? '' : 's') : n + ' ' + unit + (n === 1 ? '' : 's');
@@ -109,7 +120,7 @@ function createApp({ store, mailer, core, env, now, forwarding, calendar }) {
     const r = rules(a);
     return { country: a.country, overview: r.summary || '',
       routes: Object.keys(r.routes).map(id => r.routes[id]),
-      steps: r.steps.map(st => ({ title: st.title, when: whenText(r, st.when), critical: !!st.critical, difficulty: st.difficulty, note: st.note || '' })) };
+      steps: r.steps.filter(st => !removedSet(a).has(st.id)).map(st => ({ title: st.title, when: whenText(r, st.when), critical: !!st.critical, difficulty: st.difficulty, note: st.note || '' })) };
   }
   function stepsSummaryText(sum) {
     const lines = [];
@@ -137,7 +148,7 @@ function createApp({ store, mailer, core, env, now, forwarding, calendar }) {
     if (!a.country || !a.matter) return [];
     const r = rules(a), events = [];
     refreshTravel(a);
-    core.buildPlan(r, a.matter).filter(it => it.status === 'open' && it.due).forEach(it => {
+    planFor(a, r).filter(it => it.status === 'open' && it.due).forEach(it => {
       core.calendarEntries(r, a.matter, it).forEach(e => events.push({
         key: e.key, uid: e.key.replace(/[^A-Za-z0-9#_-]/g, '_') + '.' + a.id + '@tracker', date: e.date,
         title: e.title, description: e.description || '',
@@ -179,14 +190,121 @@ function createApp({ store, mailer, core, env, now, forwarding, calendar }) {
     if (!a.country || !a.matter) return out;
     const r = rules(a);
     refreshTravel(a);
-    const plan = core.buildPlan(r, a.matter);
+    const plan = planFor(a, r);
     out.arrival = core.arrivalInfo(a.matter);
     out.refs = a.matter.refs;
+    out.steps = stepView(a, r);
+    out.removedSteps = r.steps.filter(st => removedSet(a).has(st.id)).map(st => ({ id: st.id, title: st.title }));
+    out.proposals = (a.proposals || []).filter(p => p.status === 'pending');
+    out.stepLog = (a.stepLog || []).slice(-30).reverse();
+    out.reading = (a.pendingReads || []).map(q => ({ id: q.id, subject: q.subject, error: q.error || null }));
+    out.aiReader = !!(extractor && extractor.enabled);
     out.items = plan.map(it => ({ id: it.id, title: it.title, due: it.due, status: it.status, critical: !!it.critical,
       basis: it.basis || '', source: it.source, note: it.note || '' }));
     out.today = core.digestLines(r, a.matter, plan, today()).map(l => l.split('\n')[0].replace(/^- \[[^\]]+\] /, ''));
     return out;
   }
+
+  // ---------- Editing the steps (person, or accepted attorney proposals) --
+  const DIFF = ['complex', 'moderate', 'simple', 'milestone'];
+  function stepView(a, r) {
+    const ed = a.stepEdits || { added: [], changed: {}, removed: [] }, rm = removedSet(a);
+    return r.steps.filter(st => !rm.has(st.id)).map(st => ({ id: st.id, title: st.title, when: whenText(r, st.when),
+      timing: st.when ? { from: st.when.from, days: st.when.days } : null, difficulty: st.difficulty, critical: !!st.critical, note: st.note || '',
+      mine: ed.added.some(x => x.id === st.id), edited: !!ed.changed[st.id] }));
+  }
+  function timingFrom(r, f, selfId) {
+    if (f.date) return { from: iso(f.date), days: 0, businessDays: false };
+    if (f.from) {
+      const ok = ['target_start', 'arrival', 'target_end'].includes(f.from) || r.steps.some(x => x.id === f.from && x.id !== selfId);
+      const days = Math.round(Number(f.days || 0));
+      if (!ok) throw httpError(400, 'Unknown starting point for the timing.');
+      if (!isFinite(days) || Math.abs(days) > 1500) throw httpError(400, 'Days must be a number.');
+      return { from: f.from, days, businessDays: false };
+    }
+    return null;
+  }
+  /** op: {action: add|change|remove|restore, id, title, date | from+days, difficulty, critical, note}. */
+  async function editStep(a, op, source) {
+    if (!a.country || !a.matter) throw httpError(400, 'Choose the visa country first.');
+    a.stepEdits = a.stepEdits || { added: [], changed: {}, removed: [] };
+    const ed = a.stepEdits, r = rules(a), find = (id) => r.steps.find(x => x.id === id);
+    const fields = (f, keep) => {
+      const out = {};
+      if (f.title !== undefined) { out.title = String(f.title || '').trim().slice(0, 140); if (!out.title) throw httpError(400, 'Give the step a title.'); }
+      if (f.difficulty !== undefined) { if (!DIFF.includes(f.difficulty)) throw httpError(400, 'Unknown difficulty.'); out.difficulty = f.difficulty; }
+      if (f.critical !== undefined) out.critical = !!f.critical;
+      if (f.note !== undefined) out.note = String(f.note || '').trim().slice(0, 500);
+      const w = timingFrom(r, f, keep); if (w) out.when = w;
+      return out;
+    };
+    let title, detail = '';
+    if (op.action === 'add') {
+      const st = Object.assign({ id: 'my_' + tok(5).toLowerCase().replace(/[^a-z0-9]/g, 'x'), difficulty: 'moderate', critical: false, note: '' }, fields(op));
+      if (!st.title) throw httpError(400, 'Give the step a title.');
+      if (!st.when) throw httpError(400, 'Give the step a date, or a number of days before or after something.');
+      ed.added.push(st); title = st.title; detail = whenText(r, st.when);
+    } else if (op.action === 'change') {
+      const cur = find(op.id); if (!cur || removedSet(a).has(op.id)) throw httpError(404, 'Step not found.');
+      const ch = fields(op, op.id);
+      const mine = ed.added.find(x => x.id === op.id);
+      if (mine) Object.assign(mine, ch); else ed.changed[op.id] = Object.assign(ed.changed[op.id] || {}, ch);
+      title = ch.title || cur.title; detail = Object.keys(ch).map(k => k === 'when' ? 'timing: ' + whenText(r, ch.when) : k + ': ' + ch[k]).join('; ');
+    } else if (op.action === 'remove') {
+      const cur = find(op.id); if (!cur) throw httpError(404, 'Step not found.');
+      const i = ed.added.findIndex(x => x.id === op.id);
+      if (i >= 0) ed.added.splice(i, 1); else if (!ed.removed.includes(op.id)) ed.removed.push(op.id);
+      title = cur.title;
+    } else if (op.action === 'restore') {
+      const cur = find(op.id); if (!cur) throw httpError(404, 'Step not found.');
+      ed.removed = ed.removed.filter(x => x !== op.id); delete ed.changed[op.id];
+      title = core.countryRules(a.country).steps.find(x => x.id === op.id).title;
+    } else throw httpError(400, 'Unknown action.');
+    a.stepLog = (a.stepLog || []).concat({ at: now().toISOString(), action: op.action, title, detail, source: source || 'you' }).slice(-200);
+    await syncCalendar(a);
+    await save(a);
+    return state(a);
+  }
+
+  /** Accept or reject a change the AI found in a forwarded email. */
+  async function decideProposal(a, id, accept) {
+    const p = (a.proposals || []).find(x => x.id === id && x.status === 'pending');
+    if (!p) throw httpError(404, 'That suggestion is no longer open.');
+    const src = 'email "' + p.source.subject + '" from ' + p.source.from;
+    if (!accept) {
+      p.status = 'rejected';
+      a.stepLog = (a.stepLog || []).concat({ at: now().toISOString(), action: 'rejected', title: p.title, detail: p.action + ' suggested', source: src }).slice(-200);
+      await save(a); return state(a);
+    }
+    const op = { action: p.action, id: p.stepId, title: p.title, difficulty: p.difficulty, critical: p.critical, note: p.note };
+    if (p.timing.kind === 'date') op.date = p.timing.date;
+    if (p.timing.kind === 'relative') { op.from = p.timing.from; op.days = p.timing.days; }
+    if (p.action === 'change' && p.timing.kind === 'unchanged') delete op.date;
+    p.status = 'accepted';
+    return editStep(a, op, src);
+  }
+
+  /** Reads queued forwarded emails for step changes (Claude API). Never throws. */
+  async function processPending(a) {
+    if (!extractor || !extractor.enabled || !(a.pendingReads || []).length || !a.country) return 0;
+    let n = 0;
+    for (const q of a.pendingReads.slice()) {
+      try {
+        const r = rules(a);
+        const found = await extractor.extract(a.country, stepView(a, r), q);
+        const valid = found.filter(p => p.action === 'add' || r.steps.some(x => x.id === p.stepId)).slice(0, 20);
+        valid.forEach(p => { a.proposals = (a.proposals || []).concat(Object.assign({ id: tok(6), status: 'pending', source: { from: q.from, subject: q.subject, at: q.at } }, p)); });
+        a.log.push({ at: now().toISOString(), text: 'Read "' + q.subject + '" for step changes: ' + (valid.length ? valid.length + ' suggestion(s) to review' : 'none found') + '.' });
+        a.pendingReads = a.pendingReads.filter(x => x.id !== q.id); n += valid.length; // the email text is dropped once read
+      } catch (e) {
+        q.tries = (q.tries || 0) + 1; q.error = e.message;
+        if (q.tries >= 3) { a.pendingReads = a.pendingReads.filter(x => x.id !== q.id); a.log.push({ at: now().toISOString(), text: 'Could not read "' + q.subject + '" for step changes: ' + e.message }); }
+      }
+    }
+    await save(a);
+    return n;
+  }
+  async function processPendingById(id) { const a = await load(id); return a ? processPending(a) : 0; }
 
   // ---------- Settings from the web page ---------------------------------
   async function setCountry(a, name) {
@@ -303,8 +421,18 @@ function createApp({ store, mailer, core, env, now, forwarding, calendar }) {
     const msg = { id: p.MessageID || tok(8), subject: p.Subject, body, from, threadUrl: '', dateIso: forwardedDate(body, p.Date) };
     const changed = ingest(a, msg);
     if (changed) await syncCalendar(a);
+    // Queue it to be read for step changes (e.g. from the person's attorney). Only PDF and text attachments.
+    let queued = false;
+    if (extractor && extractor.enabled && !(a.pendingReads || []).some(x => x.id === msg.id)) {
+      const pdfs = (p.Attachments || []).filter(x => /pdf/i.test(x.ContentType || '') && (x.ContentLength || 0) < 4e6).slice(0, 3).map(x => ({ name: x.Name, data: x.Content }));
+      const texts = (p.Attachments || []).filter(x => /^text\//i.test(x.ContentType || '')).slice(0, 3)
+        .map(x => '\n\n--- Attachment ' + x.Name + ' ---\n' + Buffer.from(x.Content || '', 'base64').toString('utf8'));
+      a.pendingReads = (a.pendingReads || []).concat({ id: msg.id, at: now().toISOString(), from, subject: String(p.Subject || '').slice(0, 200),
+        text: (body + texts.join('')).slice(0, 30000), pdfs }).slice(-5);
+      queued = true;
+    }
     await save(a);
-    return { ok: true, changed };
+    return { ok: true, changed, queued, accountId: a.id };
   }
 
   /** Reads one visa email into the account's timeline. The email itself is
@@ -338,7 +466,7 @@ function createApp({ store, mailer, core, env, now, forwarding, calendar }) {
     const r = rules(a);
     await syncCalendar(a); // the person's own calendar stays current, in preview too
     refreshTravel(a);
-    const plan = core.buildPlan(r, a.matter);
+    const plan = planFor(a, r);
     const t = today();
     const lines = core.digestLines(r, a.matter, plan, t, true);
     const sent = [];
@@ -444,7 +572,7 @@ function createApp({ store, mailer, core, env, now, forwarding, calendar }) {
     await save(a); return state(a);
   }
 
-  return { connectUrl, connectCallback, calendarConnectUrl, calendarCallback, calendarDisconnect, syncCalendar, calendarEvents, stepsSummary, stepsSummaryText, stepsSummaryEmail, signup, login, auth, state, setCountry, saveApplicant, addSender, markDone, confirmArrival, setLive, setPaused,
+  return { editStep, decideProposal, processPending, processPendingById, connectUrl, connectCallback, calendarConnectUrl, calendarCallback, calendarDisconnect, syncCalendar, calendarEvents, stepsSummary, stepsSummaryText, stepsSummaryEmail, signup, login, auth, state, setCountry, saveApplicant, addSender, markDone, confirmArrival, setLive, setPaused,
            deleteAccount, inbound, ingest, calendarFeed, daily, dailyFor, load, save };
 }
 

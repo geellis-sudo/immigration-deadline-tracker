@@ -114,6 +114,23 @@ function draw(){
     S.items.forEach(function(it,i){var d=it.status!=='open';h+='<div class="item"><span class="'+(d?'done':'')+'">'+esc(it.due)+' · '+(it.critical?'<span class="crit">CRITICAL</span> ':'')+esc(it.title)+'</span>'+(it.basis&&!d?'<div class="mut">'+esc(it.basis)+'</div>':'')+(!d&&it.id!=='confirm_arrival'?'<br><button class="sec small" onclick="act(\'done\',{item:S.items['+i+'].id})">Done</button>':'')+'</div>';});
     h+='<label>Landed? Actual arrival date</label><div class="row"><input id="aa" type="date"><button class="sec" onclick="act(\'arrival\',{date:v(\'aa\')})">Confirm arrival</button></div></div>';
   }
+  // Your steps: edit, add, remove; suggestions from forwarded attorney emails.
+  if(S.steps&&S.steps.length){
+    h+='<div class="card"><h2>Your steps</h2>';
+    h+='<p class="mut">Your attorney changed or added steps? Edit them here'+(S.aiReader?', or forward their email to the tracker with "Visa" in the subject and the changes will appear below for you to accept':'')+'. Dates, reminders and your calendar update by themselves.</p>';
+    if(S.proposals.length){h+='<div class="note"><b>Suggested changes from your emails</b>';
+      S.proposals.forEach(function(p,i){var w=p.timing.kind==='date'?'on '+p.timing.date:p.timing.kind==='relative'?Math.abs(p.timing.days)+' days '+(p.timing.days<0?'before ':'after ')+anchorName(p.timing.from):'';
+        h+='<div class="item"><b>'+({add:'Add',change:'Change',remove:'Remove'}[p.action])+':</b> '+(p.critical?'<span class="crit">CRITICAL</span> ':'')+esc(p.title)+(w?' · '+esc(w):'')+(p.note?'<div class="mut">'+esc(p.note)+'</div>':'')+(p.quote?'<div class="mut">“'+esc(p.quote)+'” (from '+esc(p.source.from)+')</div>':'')+
+          '<button class="small" onclick="act(\'proposal\',{id:S.proposals['+i+'].id,accept:true})">Accept</button> <button class="sec small" onclick="act(\'proposal\',{id:S.proposals['+i+'].id,accept:false})">Reject</button></div>';});
+      h+='</div>';}
+    if(S.reading.length)h+='<p class="mut">Reading '+S.reading.length+' forwarded email(s) for step changes…'+(S.reading.some(function(q){return q.error;})?' <button class="sec small" onclick="act(\'reads\',{})">Try again</button>':'')+'</p>';
+    S.steps.forEach(function(st,i){h+='<div class="item">'+(st.critical?'<span class="crit">CRITICAL</span> ':'')+esc(st.title)+(st.mine?' <span class="badge live">added</span>':st.edited?' <span class="badge prev">edited</span>':'')+'<div class="mut">'+esc(st.when)+'</div>'+
+      '<button class="sec small" onclick="editForm('+i+')">Edit</button> <button class="sec small" onclick="if(confirm(\'Remove this step?\'))act(\'steps\',{action:\'remove\',id:S.steps['+i+'].id})">Remove</button><div id="ef'+i+'"></div></div>';});
+    if(S.removedSteps.length)h+='<p class="mut">Removed: '+S.removedSteps.map(function(x,i){return esc(x.title)+' <a href="#" onclick="act(\'steps\',{action:\'restore\',id:S.removedSteps['+i+'].id});return false">restore</a>';}).join(' · ')+'</p>';
+    h+='<details><summary>Add a step</summary>'+stepFields('n',{})+'<button onclick="saveStep(\'n\',\'add\')">Add step</button></details>';
+    if(S.stepLog.length)h+='<details><summary>Change log ('+S.stepLog.length+')</summary>'+S.stepLog.map(function(l){return '<div class="item mut">'+esc(l.at.slice(0,16).replace('T',' '))+' · '+esc(l.action)+' “'+esc(l.title)+'”'+(l.detail?' ('+esc(l.detail)+')':'')+' · by '+esc(l.source)+'</div>';}).join('')+'</details>';
+    h+='</div>';
+  }
   // 7. Go live
   h+='<div class="card">'+stepHead(7,S.live,S.live?'Reminders are on':'Turn on reminders');
   if(!S.live)h+='<p>Until you turn them on, nothing is emailed. You can see below exactly what would be sent.</p><button onclick="act(\'live\',{live:true})">Turn on reminders</button>';
@@ -124,6 +141,23 @@ function draw(){
   h+='</div><p class="mut"><a href="/sim.html">Practice run (simulation)</a> · <a href="#" onclick="delAcct();return false">Delete my account and all my data</a> · <a href="#" onclick="localStorage.removeItem(\'vt_session\');location.reload();return false">Sign out</a></p>';
   $('app').innerHTML=h;}
 
+
+function anchorName(f){var m={target_start:'the first work day',arrival:'arrival',target_end:'the end of the assignment'};if(m[f])return m[f];var st=(S.steps||[]).filter(function(x){return x.id===f;})[0];return st?'“'+st.title+'”':f;}
+function stepFields(p,st){var t=st.timing||{}, fixed=t.from&&/^\d{4}-/.test(t.from);
+  var opts=[['target_start','the first work day'],['arrival','arrival'],['target_end','the end of the assignment']].concat((S.steps||[]).filter(function(x){return x.id!==st.id;}).map(function(x){return [x.id,x.title];}));
+  return '<label>Title</label><input id="'+p+'t" value="'+esc(st.title||'')+'">'+
+   '<label>When</label><select id="'+p+'k" onchange="$(\''+p+'d\').style.display=this.value===\'date\'?\'\':\'none\';$(\''+p+'r\').style.display=this.value===\'date\'?\'none\':\'\';$(\''+p+'f\').style.display=this.value===\'date\'?\'none\':\'\'"><option value="rel">Days before/after something</option><option value="date"'+(fixed?' selected':'')+'>On a date</option></select>'+
+   '<div id="'+p+'d" style="'+(fixed?'':'display:none')+'"><input id="'+p+'dt" type="date" value="'+(fixed?esc(t.from):'')+'"></div>'+
+   '<div id="'+p+'r" class="row" style="'+(fixed?'display:none':'')+'"><div><input id="'+p+'n" type="number" min="0" value="'+(t.days!=null&&!fixed?Math.abs(t.days):'')+'" placeholder="days"></div><div><select id="'+p+'ba"><option value="after">days after</option><option value="before"'+(t.days<0?' selected':'')+'>days before</option></select></div></div>'+
+   '<select id="'+p+'f" style="'+(fixed?'display:none':'')+'">'+opts.map(function(o){return '<option value="'+esc(o[0])+'"'+(t.from===o[0]?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select>'+
+   '<div class="row"><div><label>How much work</label><select id="'+p+'y">'+['simple','moderate','complex','milestone'].map(function(x){return '<option'+(st.difficulty===x?' selected':'')+'>'+x+'</option>';}).join('')+'</select></div>'+
+   '<div><label><input id="'+p+'c" type="checkbox" style="width:auto"'+(st.critical?' checked':'')+'> Critical deadline</label></div></div>'+
+   '<label>Note</label><input id="'+p+'o" value="'+esc(st.note||'')+'">';}
+function editForm(i){var st=S.steps[i];$('ef'+i).innerHTML=stepFields('e'+i,st)+'<button class="small" onclick="saveStep(\'e'+i+'\',\'change\',S.steps['+i+'].id)">Save</button>';
+  var k=$('e'+i+'k'); if(k.value==='date'){$('e'+i+'f').style.display='none';}}
+function saveStep(p,action,id){var b={action:action,id:id,title:v(p+'t'),difficulty:v(p+'y'),critical:$(p+'c').checked,note:v(p+'o')};
+  if(v(p+'k')==='date')b.date=v(p+'dt'); else if(v(p+'n')!==''){b.from=v(p+'f');b.days=(v(p+'ba')==='before'?-1:1)*Number(v(p+'n'));}
+  act('steps',b);}
 function saveApplicant(){act('applicant',{name:v('nm'),reference:v('rf'),route:v('rt'),start:v('st'),end:v('en'),flightNumber:v('fn'),flightArrival:v('fa'),emails:[v('e0'),v('e1'),v('e2')]});}
 async function calConnect(p){$('err').textContent='';try{var r=await api('calendar/'+p);location.href=r.url;}catch(e){$('err').textContent=e.message;}}
 async function connect(p){$('err').textContent='';try{var r=await api('connect/'+p);location.href=r.url;}catch(e){$('err').textContent=e.message;}}

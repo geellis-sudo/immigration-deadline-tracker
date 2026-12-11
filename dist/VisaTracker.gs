@@ -678,6 +678,7 @@ function vtBuildPlan_(rules, matter) {
   // Arrival, best source first: confirmed actual > approved flight > email.
   var arr = vtArrivalInfo_(matter);
   function resolveRef(ref, depth) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(ref || '')) return ref; // a fixed date (steps added by the person or their attorney)
     if (ref === 'target_start') return matter.targetStart || (arr && arr.date) || null;
     if (ref === 'target_end') return matter.targetEnd || null;
     return resolve(ref, depth + 1);

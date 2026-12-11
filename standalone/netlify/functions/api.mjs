@@ -56,6 +56,9 @@ export default async (req) => {
       case 'live': return J(await app.setLive(a, body.live));
       case 'pause': return J(await app.setPaused(a, body.paused));
       case 'delete': return J(await app.deleteAccount(a));
+      case 'steps': return J(await app.editStep(a, body));
+      case 'proposal': return J(await app.decideProposal(a, body.id, !!body.accept));
+      case 'reads': await app.processPending(a); return J(app.state(await app.load(a.id)));
       default: return J({ error: 'Not found' }, 404);
     }
   } catch (e) {

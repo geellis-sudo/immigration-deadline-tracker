@@ -18,7 +18,8 @@ It reuses the shared core in `../src`: country rules, date reading, planning, es
    - **Apple or anything else:** a private subscription link, under "Other calendars". Without a connected calendar, critical deadlines also arrive as email invites once reminders are on.
    - Disconnecting, or deleting the account, removes the tracker's calendar.
 5. Enter their name, first work day, flight, and any emails that should get updates.
-6. Click **Turn on reminders**. Until then nothing is emailed, and the page shows exactly what would be sent.
+6. **Changing the steps.** Under "Your steps" the person can add, edit, remove or restore steps, each with a date or a rule such as "14 days after arrival", a difficulty and a critical flag. They can also forward their attorney's email (with "Visa" in the subject; PDF or text attachments included) to the tracker. The Claude API reads it and lists the changes it asks for, each with **Accept** or **Reject**. Accepted changes move the reminders and calendar entries, and every change goes in a change log. The email text is deleted once it has been read. This needs `ANTHROPIC_API_KEY`; without it, forwarded emails are only read for dates.
+7. Click **Turn on reminders**. Until then nothing is emailed, and the page shows exactly what would be sent.
 
 The **Practice run** page (`/sim.html`) plays a whole Swiss process in the user's own inbox:
 - fictional "[SIMULATION] Visa …" emails arrive;
@@ -57,6 +58,7 @@ Set these in Netlify → Project configuration → Environment variables. Use `.
 | `POSTMARK_TOKEN`, `FROM_ADDRESS` | Postmark server token and a verified sender |
 | `INBOUND_DOMAIN`, `INBOUND_USER`, `INBOUND_SECRET` | Postmark inbound domain, the local part (`track`), and the webhook password |
 | `ENC_KEY` | Random string |
+| `ANTHROPIC_API_KEY` | Claude API key, for reading attorney emails for step changes (optional) |
 | `GOOGLE_CLIENT_ID/SECRET` | Google Cloud OAuth client (scopes `gmail.settings.basic` and `calendar.app.created`; enable the Gmail API and Google Calendar API) |
 | `MS_CLIENT_ID/SECRET` | Microsoft Entra app (personal and work accounts; `MailboxSettings.ReadWrite` and `Calendars.ReadWrite`) |
 
@@ -75,4 +77,5 @@ The calendar permission is not restricted, but for public use Google still revie
 `npm test` builds the core bundle and runs the tests with an in-memory store and fake email, Google and Microsoft services:
 - `tests/standalone-test.js`
 - `tests/calendar-test.js` (steps summary, Google and Outlook calendars)
+- `tests/steps-test.js` (editing steps, attorney email suggestions)
 - `tests/sim-test.js`
