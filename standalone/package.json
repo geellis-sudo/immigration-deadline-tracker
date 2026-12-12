@@ -4,7 +4,7 @@
   "description": "Standalone immigration deadline tracker: people forward visa emails to it; it builds the timeline and reminds them.",
   "scripts": {
     "build": "node build-core.js",
-    "test": "node build-core.js && node tests/standalone-test.js && node tests/calendar-test.js && node tests/steps-test.js && node tests/sim-test.js"
+    "test": "node build-core.js && node tests/standalone-test.js && node tests/calendar-test.js && node tests/steps-test.js && node tests/sim-test.js && node tests/resend-test.js"
   },
   "dependencies": {
     "@netlify/blobs": "^11.1.13",

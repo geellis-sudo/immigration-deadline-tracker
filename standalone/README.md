@@ -44,10 +44,10 @@ The **Practice run** page (`/sim.html`) plays a whole Swiss process in the user'
 
   Whole emails, passport details and documents are not stored. Email tokens are used once, and Gmail's is revoked as soon as its filter exists. The calendar token is kept encrypted with `ENC_KEY` because the calendar has to keep updating; disconnecting revokes it. Users can delete their account and all its data from the page.
 
-## Hosting (Netlify + Postmark)
+## Hosting (Netlify + Resend)
 
 - **Netlify:** the web page, the API and the daily run (`netlify/functions`), with storage in Netlify Blobs.
-- **Postmark:** sending, and receiving at `track+<token>@<inbound domain>` through its inbound webhook.
+- **Resend:** sending, and receiving at `track+<token>@<inbound domain>` through an `email.received` webhook to `/.netlify/functions/inbound`. The webhook only carries an id; the email is fetched back from Resend with `RESEND_API_KEY`. (Postmark still works instead: set `POSTMARK_TOKEN` and leave `RESEND_API_KEY` empty.)
 
 Set these in Netlify → Project configuration → Environment variables. Use `.env.example` as the list.
 
@@ -55,7 +55,7 @@ Set these in Netlify → Project configuration → Environment variables. Use `.
 |---|---|
 | `BASE_URL` | The site address |
 | `SEND_EMAIL` | `false` until you are ready |
-| `POSTMARK_TOKEN`, `FROM_ADDRESS` | Postmark server token and a verified sender |
+| `RESEND_API_KEY`, `FROM_ADDRESS` | Resend API key and a sender on the verified domain (or `POSTMARK_TOKEN` for Postmark) |
 | `INBOUND_DOMAIN`, `INBOUND_USER`, `INBOUND_SECRET` | Postmark inbound domain, the local part (`track`), and the webhook password |
 | `ENC_KEY` | Random string |
 | `ANTHROPIC_API_KEY` | Claude API key, for reading attorney emails for step changes (optional) |

@@ -1,4 +1,4 @@
-// Outbound email through Postmark. Unless sending is switched on (env
+// Outbound email through Resend (RESEND_API_KEY) or Postmark (POSTMARK_TOKEN). Unless sending is switched on (env
 // SEND_EMAIL=true AND the account has gone live), nothing is sent: messages
 // are kept in the account's outbox, visible in the web page as a preview.
 async function postmarkSend(token, from, msg) {
@@ -13,8 +13,10 @@ async function postmarkSend(token, from, msg) {
 }
 
 function createMailer(env, sendImpl) {
-  const enabled = env.SEND_EMAIL === 'true' && !!env.POSTMARK_TOKEN && !!env.FROM_ADDRESS;
-  const send = sendImpl || ((m) => postmarkSend(env.POSTMARK_TOKEN, env.FROM_ADDRESS, m));
+  const enabled = env.SEND_EMAIL === 'true' && !!(env.RESEND_API_KEY || env.POSTMARK_TOKEN) && !!env.FROM_ADDRESS;
+  const send = sendImpl || (env.RESEND_API_KEY
+    ? ((m) => require('./resend.js').resendSend(env.RESEND_API_KEY, env.FROM_ADDRESS, m))
+    : ((m) => postmarkSend(env.POSTMARK_TOKEN, env.FROM_ADDRESS, m)));
   return {
     enabled,
     /** Sends if allowed, else records to the outbox. Subjects never contain "visa". */
