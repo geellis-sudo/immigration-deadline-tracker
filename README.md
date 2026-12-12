@@ -2,6 +2,8 @@
 
 There are two versions with the same logic: Google (Gmail and Google Calendar, in `src/`) and Microsoft 365 (Outlook, in `outlook/`, see the last section). The tracker reads only "Visa" emails. It finds the dates and status changes in them, puts each deadline on a dedicated **Visa Tracker** calendar, and reminds you ahead of time. Reminders start earlier for harder tasks (6 weeks out for complex ones) and get more frequent as the deadline nears, until the item is done. Deadlines that run from arrival in the country are critical, and count from the flight in the applicant profile. Country rules live in one file, so you add a country by copying a template. Switzerland is the first country.
 
+**Hosted version:** https://immigration-deadline-tracker.netlify.app (code in `standalone/`). To let other people use it and choose countries, see [docs/sharing-guide.html](docs/sharing-guide.html).
+
 You never enter employee data. The plan builds itself from what the emails show. Here is an example: a filing receipt, then an approval with "valid until 30.05.2027" that mentions a D visa. From those the script derives "apply for the D visa by 2 Mar" and "claim the D visa by 11 Mar". If you want the full plan before any email arrives, you can give a matter a start date with `startMatter(...)`. This is optional.
 
 ## Why Google Apps Script

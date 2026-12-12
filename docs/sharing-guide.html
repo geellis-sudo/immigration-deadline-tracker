@@ -1,0 +1,88 @@
+<div style="font-family:Helvetica,Arial,sans-serif;font-size:14px;line-height:1.45;color:#1a1a1f;max-width:700px">
+<div style="background:#1c335c;color:#fff;padding:18px 20px"><div style="font-size:11px;letter-spacing:1px;color:#bfd1f2">IMMIGRATION DEADLINE TRACKER</div>
+<div style="font-size:22px;font-weight:bold">How to let other people use the tracker</div></div>
+
+<div style="background:#fff8e0;border:1px solid #d9a521;border-left:4px solid #d9a521;padding:10px 14px;margin:14px 0">
+<b>In short:</b> anyone can already sign up, pick a country, get the summary and get reminders by email. You only need to do <b>Part 2</b> for people who want to click <b>Connect Gmail</b> or <b>Add to Google Calendar</b>. New countries are added by asking Claude (<b>Part 5</b>).</div>
+
+<h3 style="color:#1c335c;text-decoration:underline">Part 1. Who does what</h3>
+<table style="border-collapse:collapse;width:100%;font-size:13px">
+<tr style="background:#1c335c;color:#fff"><th style="padding:8px;text-align:left">Task</th><th style="padding:8px;text-align:left">Who</th></tr>
+<tr><td style="padding:8px">Sending the link to people</td><td style="padding:8px"><b>You</b> (Part 3)</td></tr>
+<tr style="background:#f3f5f9"><td style="padding:8px">Adding Gmail users to the Google approved list</td><td style="padding:8px"><b>You</b>, once per person (Part 2)</td></tr>
+<tr><td style="padding:8px">Sign-up, notice, choosing the country, entering the move details</td><td style="padding:8px"><b>Each person</b> (Part 4)</td></tr>
+<tr style="background:#f3f5f9"><td style="padding:8px">Steps summary email (PDF), timeline, calendar entries, escalating reminders</td><td style="padding:8px"><b>Automatic</b></td></tr>
+<tr><td style="padding:8px">Researching and adding a new country</td><td style="padding:8px"><b>Claude</b>, when you ask (Part 5)</td></tr>
+<tr style="background:#f3f5f9"><td style="padding:8px">Publishing the new country to the website</td><td style="padding:8px"><b>Automatic</b> (GitHub to Netlify, about 1 minute)</td></tr>
+</table>
+
+<h3 style="color:#1c335c;text-decoration:underline">Part 2. Let a Gmail user connect Gmail and Google Calendar (you, once per person)</h3>
+<p>Google keeps the tracker in "Testing" mode. In that mode only people on its approved list can click <b>Connect Gmail</b> or <b>Add to Google Calendar</b>. Anyone else gets a Google error page. You can approve up to 100 people. People using Outlook, Hotmail or a work Microsoft 365 account skip this part.</p>
+<ol>
+<li>In Chrome, open this address: <a href="https://console.cloud.google.com/auth/audience?project=sapient-reducer-517419-m8">https://console.cloud.google.com/auth/audience?project=sapient-reducer-517419-m8</a>. Sign in as geellis@gmail.com if Google asks. The tab title starts with <b>"Audience – Google Auth Platform"</b>.</li>
+<li>Scroll down to the heading <b>Test users</b>.</li>
+<li>Click the button <b>+ Add users</b>. A panel titled <b>Add users</b> opens on the right.</li>
+<li>Click in the empty box under the yellow note, and type the person's Gmail address. To add several people at once, press <b>Enter</b> after each address.</li>
+<li>Click the blue <b>Save</b> button.</li>
+<li>Check that the address now shows in the list under <b>User information</b>.</li>
+</ol>
+<p><b>What the person will see.</b> When they click <b>Connect Gmail</b> or <b>Add to Google Calendar</b>, Google shows a page saying <b>"Google hasn't verified this app"</b>. Tell them in advance:</p>
+<ol>
+<li>Click <b>Continue</b>.</li>
+<li>On the next page, tick the box or boxes for the permission shown, then click <b>Continue</b>.</li>
+</ol>
+<p><b>The 7-day limit.</b> In Testing mode, Google ends the tracker's Google access after 7 days. The person then has to click <b>Add to Google Calendar</b> (or <b>Connect Gmail</b>) again. Reminder emails keep coming either way. To remove the limit, do Part 6.</p>
+
+<h3 style="color:#1c335c;text-decoration:underline">Part 3. Send people the link (you)</h3>
+<ol>
+<li>Send this link by email or chat: <a href="https://immigration-deadline-tracker.netlify.app">https://immigration-deadline-tracker.netlify.app</a></li>
+<li>Use that exact link, not visadeadlinetracker.com. The sign-in emails point to the netlify.app address, and the browser keeps people signed in on one address only.</li>
+<li>Suggested message: <i>"This tool tracks the deadlines for your work permit and reminds you by email. Open the link and follow the steps on the page. It takes about 5 minutes. It is AI-generated and not legal advice."</i></li>
+</ol>
+
+<h3 style="color:#1c335c;text-decoration:underline">Part 4. What each person does (them)</h3>
+<ol>
+<li>Open the link. A box headed <b>"Important: please read before continuing."</b> appears.</li>
+<li>Tick the box <b>"I have read and understand this notice."</b></li>
+<li>Click <b>I agree</b>.</li>
+<li>A pop-up headed <b>"Just making sure"</b> appears. Click <b>Yes, I understand</b>.</li>
+<li>Under <b>Start</b>, click in the box <b>Your email</b> and type their personal email address (the one their visa emails go to).</li>
+<li>Click <b>Send me a sign-in link</b>. The page says "Check your inbox for the sign-in link."</li>
+<li>In their email, open <b>"Your sign-in link for the deadline tracker"</b> and click the link within 30 minutes. The tracker opens, signed in.</li>
+<li>Under step 2, <b>Which country is the visa for?</b>, click the drop-down list and choose the country.</li>
+<li>Click <b>Continue</b>. The steps appear on the page. Within a minute they get the email <b>"Your immigration steps summary for &lt;country&gt;"</b> with the PDF attached.</li>
+<li>Step 3, <b>Send your visa emails here automatically</b>. Pick one:
+ <ul>
+ <li>Gmail: click <b>Connect Gmail</b>. Only works after you did Part 2 for them.</li>
+ <li>Outlook, Hotmail or Microsoft 365: click <b>Connect Outlook / Hotmail</b>, then <b>Accept</b> on Microsoft's page. A firm's IT department may need to approve this. If Microsoft says "Need admin approval", use the next option.</li>
+ <li>Anything else: click <b>Copy</b> next to their private tracker address, and forward or CC each email with "Visa" in the subject to it.</li>
+ </ul></li>
+<li>Step 4, <b>Add the deadlines to your calendar?</b> Click <b>Add to Google Calendar</b> (Part 2 needed) or <b>Add to Outlook calendar</b>. Apple Calendar users click <b>Copy</b> next to the calendar link and add it in Apple Calendar under File, New Calendar Subscription.</li>
+<li>Step 5, <b>About the move</b>. Fill in <b>Your name</b>, <b>First work day</b>, <b>Flight number</b> and <b>Flight arrival date</b>. Optionally fill in <b>Also send updates to</b>, for example HR at the employer. Click <b>Save</b>.</li>
+<li>Step 7, click <b>Turn on reminders</b>. The "PREVIEW" label disappears and reminders start.</li>
+<li>After landing, enter the date under <b>Landed? Actual arrival date</b> and click <b>Confirm arrival</b>. Deadlines that count from arrival then use the real date.</li>
+</ol>
+
+<h3 style="color:#1c335c;text-decoration:underline">Part 5. Add a new country (you ask, Claude does it)</h3>
+<p>Right now the list has <b>Switzerland</b> only. To add a country:</p>
+<ol>
+<li>In this Claude project, write in the project chat: <i>"Add &lt;country&gt; to the tracker, for &lt;scenario, e.g. a U.S. employee seconded for 12 months&gt;."</i> Then press <b>Enter</b>.</li>
+<li>Claude researches the official government and embassy sites. It writes the steps, timings, effort and critical deadlines, saves them to GitHub, and the website updates by itself.</li>
+<li>Claude emails you the new country's steps summary to check. Nothing else is needed from you.</li>
+<li>From then on, the country appears in the drop-down list in step 2 for everyone.</li>
+</ol>
+<p>For developers: the same research can be run from the code. See "Adding a country automatically" in the README on GitHub (<code>research/research-country.mjs</code>, which needs a Claude API key).</p>
+
+<h3 style="color:#1c335c;text-decoration:underline">Part 6. Optional, later: remove the 7-day limit</h3>
+<p>This moves the Google app from "Testing" to "In production". The 100-person cap and the "hasn't verified this app" page stay until Google verifies the app, and full verification for Gmail connection needs Google's paid security review. Most people should stay with Part 2.</p>
+<p><b>Not possible yet.</b> Google's <b>Publish app</b> button stays greyed out until the Branding page has a home page link and a privacy policy link, and the site has no privacy policy page yet. The support and developer contact emails are already filled in. If you want this, ask Claude to "add a privacy policy page so I can publish the Google app". Claude then sends the click-by-click steps.</p>
+
+<h3 style="color:#1c335c;text-decoration:underline">Part 7. If something goes wrong</h3>
+<ul>
+<li><b>No sign-in email:</b> the person checks spam. Then they open the link again and repeat Part 4, steps 1 to 6.</li>
+<li><b>Google error "Access blocked" or "has not completed the Google verification process":</b> you have not added them yet. Do Part 2.</li>
+<li><b>Summary email missing:</b> they click <b>Email me the summary again</b> on the page, below the steps.</li>
+<li><b>Calendar stopped updating after a week (Google):</b> they click <b>Add to Google Calendar</b> again, or you do Part 6.</li>
+</ul>
+<p style="color:#777;font-size:12px">This guide is also kept in GitHub: docs/sharing-guide.html in geellis-sudo/immigration-deadline-tracker.</p>
+</div>
