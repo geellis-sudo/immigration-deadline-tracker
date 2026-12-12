@@ -47,7 +47,10 @@ export default async (req) => {
       }
     }
     switch (path) {
-      case 'state': return J(app.state(a));
+      case 'state':
+        try { await app.sendSummary(a, false); } catch (e) { console.error('summary email failed: ' + e.message); }
+        return J(app.state(a));
+      case 'summary': await app.sendSummary(a, true); return J(app.state(a));
       case 'country': return J(await app.setCountry(a, body.country));
       case 'applicant': return J(await app.saveApplicant(a, body));
       case 'sender': return J(await app.addSender(a, body.email));

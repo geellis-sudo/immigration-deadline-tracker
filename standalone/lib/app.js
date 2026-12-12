@@ -179,7 +179,7 @@ function createApp({ store, mailer, core, env, now, forwarding, calendar, extrac
       forwarding: a.forwarding ? { provider: a.forwarding.provider, status: a.forwarding.status, confirmLink: a.forwarding.confirmLink || null } : null,
       calendar: a.calendar ? { provider: a.calendar.provider, status: a.calendar.status, name: a.calendar.name, lastSync: a.calendar.lastSync || null,
         events: Object.keys(a.calendar.events || {}).length } : null,
-      stepsSummary: a.country ? stepsSummary(a) : null, stepsSummarySentAt: a.stepsSummarySentAt || null,
+      stepsSummary: a.country ? stepsSummary(a) : null, stepsSummarySentAt: a.stepsSummaryDeliveredAt || null,
       countries: core.availableCountries().map(n => { const r = core.countryRules(n); return {
         name: n, routes: Object.keys(r.routes).map(id => ({ id, label: r.routes[id] })) }; }),
       applicant: a.applicant, flight: a.profile ? { number: a.profile.flight_number || '', arrival: a.profile.flight_arrival_date || '',
@@ -312,11 +312,21 @@ function createApp({ store, mailer, core, env, now, forwarding, calendar, extrac
     if (a.country !== name) {
       a.country = name; a.matter = core.newMatter('main', name); a.matter.created = now().toISOString(); a.invites = {};
       // Send the summary of the country's steps right away (the person asked for it by choosing the country).
-      await mailer.deliver(a, stepsSummaryEmail(a), { system: true });
+      const rec = await mailer.deliver(a, stepsSummaryEmail(a), { system: true });
       a.stepsSummarySentAt = now().toISOString();
+      a.stepsSummaryDeliveredAt = rec.sent ? a.stepsSummarySentAt : null;
       await syncCalendar(a);
     }
     await save(a); return state(a);
+  }
+
+  /** Emails the steps summary if it was never actually delivered (e.g. the country was chosen while
+   *  email was still switched off), or again when the person asks (force). */
+  async function sendSummary(a, force) {
+    if (!a.country || !mailer.enabled || (a.stepsSummaryDeliveredAt && !force)) return false;
+    const rec = await mailer.deliver(a, stepsSummaryEmail(a), { system: true });
+    if (rec.sent) { a.stepsSummarySentAt = a.stepsSummaryDeliveredAt = now().toISOString(); }
+    await save(a); return rec.sent;
   }
 
   async function saveApplicant(a, f) {
@@ -572,7 +582,7 @@ function createApp({ store, mailer, core, env, now, forwarding, calendar, extrac
     await save(a); return state(a);
   }
 
-  return { editStep, decideProposal, processPending, processPendingById, connectUrl, connectCallback, calendarConnectUrl, calendarCallback, calendarDisconnect, syncCalendar, calendarEvents, stepsSummary, stepsSummaryText, stepsSummaryEmail, signup, login, auth, state, setCountry, saveApplicant, addSender, markDone, confirmArrival, setLive, setPaused,
+  return { sendSummary, editStep, decideProposal, processPending, processPendingById, connectUrl, connectCallback, calendarConnectUrl, calendarCallback, calendarDisconnect, syncCalendar, calendarEvents, stepsSummary, stepsSummaryText, stepsSummaryEmail, signup, login, auth, state, setCountry, saveApplicant, addSender, markDone, confirmArrival, setLive, setPaused,
            deleteAccount, inbound, ingest, calendarFeed, daily, dailyFor, load, save };
 }
 

@@ -70,6 +70,7 @@ function draw(){
     var sm=S.stepsSummary;
     h+='<p>'+esc(S.country)+'</p>';
     h+='<div class="note">'+(S.stepsSummarySentAt?'We emailed you the summary of the '+esc(S.country)+' steps, for your records. ':'')+'They were gathered by AI from public sources and are not legal advice. You may want to share them with an immigration attorney.</div>';
+    if(S.sendingEnabled)h+='<p><button onclick="emailSummary()">Email me the summary again</button></p>';
     h+='<details><summary>Summary of the steps ('+sm.steps.length+')</summary><p>'+esc(sm.overview)+'</p><ol style="padding-left:20px">'+sm.steps.map(function(st){return '<li style="margin-bottom:6px">'+(st.critical?'<span class="crit">CRITICAL</span> ':'')+esc(st.title)+'<div class="mut">'+esc(st.when)+(st.note?' · '+esc(st.note):'')+'</div></li>';}).join('')+'</ol></details>';
   }
   h+='</div>';
@@ -159,6 +160,7 @@ function saveStep(p,action,id){var b={action:action,id:id,title:v(p+'t'),difficu
   if(v(p+'k')==='date')b.date=v(p+'dt'); else if(v(p+'n')!==''){b.from=v(p+'f');b.days=(v(p+'ba')==='before'?-1:1)*Number(v(p+'n'));}
   act('steps',b);}
 function saveApplicant(){act('applicant',{name:v('nm'),reference:v('rf'),route:v('rt'),start:v('st'),end:v('en'),flightNumber:v('fn'),flightArrival:v('fa'),emails:[v('e0'),v('e1'),v('e2')]});}
+function emailSummary(){act("summary",{});}
 async function calConnect(p){$('err').textContent='';try{var r=await api('calendar/'+p);location.href=r.url;}catch(e){$('err').textContent=e.message;}}
 async function connect(p){$('err').textContent='';try{var r=await api('connect/'+p);location.href=r.url;}catch(e){$('err').textContent=e.message;}}
 async function delAcct(){if(!confirm('Delete your account and everything stored for it? This cannot be undone.'))return;try{await api('delete',{});}catch(e){} localStorage.removeItem('vt_session');location.href='/';}
