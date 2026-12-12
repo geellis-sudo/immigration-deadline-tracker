@@ -79,9 +79,13 @@ const events = (provider, cal) => Object.values((provider === 'google' ? fake.go
   assert.strictEqual(sent.length, 1, 'summary emailed once');
   assert.strictEqual(sent[0].subject, 'Your immigration steps summary for Switzerland');
   assert.ok(/^Attached is a summary of the steps for your Switzerland work visa, for your records\./.test(sent[0].text) &&
-            /has not been reviewed by an attorney\. It is not legal advice\./.test(sent[0].text) && /visa applications to Switzerland\.$/.test(sent[0].text));
-  const att = sent[0].attachments[0].content;
-  assert.ok(/CRITICAL: /.test(att) && /When: \d+ (weeks?|days?) (before|after) /.test(att) && /not been reviewed by an attorney/.test(att), 'steps with timing in the attachment');
+            /has not been reviewed by an attorney\. It is not legal advice\./.test(sent[0].text) && /visa applications to Switzerland\./.test(sent[0].text));
+  const att = sent[0].attachments[0];
+  assert.ok(att.type === 'application/pdf' && /\.pdf$/.test(att.name) && att.content.slice(0, 5).toString() === '%PDF-' && att.content.length > 3000, 'PDF attachment');
+  require('fs').writeFileSync(require('os').tmpdir() + '/summary-test.pdf', att.content);
+  require('fs').writeFileSync(require('os').tmpdir() + '/summary-test.html', sent[0].html);
+  assert.ok(/CRITICAL: /.test(sent[0].text) && /When: \d+ (weeks?|days?) (before|after) /.test(sent[0].text), 'steps with timing in the text version');
+  assert.ok(/CRITICAL/.test(sent[0].html) && /not been reviewed by an attorney/.test(sent[0].html) && /<table/.test(sent[0].html), 'formatted HTML body');
   assert.ok(st.stepsSummary.steps.length > 10 && st.stepsSummarySentAt);
   await app.setCountry(await me(), 'Switzerland');
   assert.strictEqual(sent.length, 1, 'not re-sent when the same country is chosen again');
@@ -90,7 +94,7 @@ const events = (provider, cal) => Object.values((provider === 'google' ? fake.go
   const draftApp = make(true);
   const dme = await signedIn(draftApp, 'dee@example.com');
   st = await draftApp.setCountry(await dme(), 'Switzerland');
-  assert.ok(!/PENDING COUNSEL|DRAFT/.test(sent[0].attachments[0].content) && st.stepsSummary.steps.length > 10);
+  assert.ok(!/PENDING COUNSEL|DRAFT/.test(sent[0].text + sent[0].html) && st.stepsSummary.steps.length > 10);
 
   // ---- Google Calendar: narrow permission, own calendar, automatic updates
   let a = await me();

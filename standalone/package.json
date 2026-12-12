@@ -7,8 +7,9 @@
     "test": "node build-core.js && node tests/standalone-test.js && node tests/calendar-test.js && node tests/steps-test.js && node tests/sim-test.js && node tests/resend-test.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@netlify/blobs": "^11.1.13",
-    "@anthropic-ai/sdk": "^1.20.0"
+    "pdf-lib": "^1.17.1"
   },
   "engines": {
     "node": ">=20"

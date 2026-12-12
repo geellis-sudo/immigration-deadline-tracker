@@ -102,7 +102,7 @@ function createSim({ store, mailer, core, env, forwarding, calendar }) {
                                    emails: ['hr-simulation@' + inboundDomain] });
     const s2 = await store.get('account/' + sim.id);
     // Same as choosing the country on the real page: the summary of the steps arrives first.
-    await mailer.deliver(s2, app.stepsSummaryEmail(s2), { system: true });
+    await mailer.deliver(s2, await app.stepsSummaryEmail(s2), { system: true });
     await release(app, s2);
     await app.save(s2);
     return state(parent);

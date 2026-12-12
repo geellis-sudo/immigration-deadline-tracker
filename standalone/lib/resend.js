@@ -7,6 +7,7 @@ const API = 'https://api.resend.com';
 async function resendSend(key, from, msg) {
   const body = { from: msg.fromName ? '"' + msg.fromName.replace(/"/g, '') + '" <' + from + '>' : from,
                  to: [msg.to], subject: msg.subject, text: msg.text };
+  if (msg.html) body.html = msg.html;
   if (msg.replyTo) body.reply_to = msg.replyTo;
   if (msg.attachments) body.attachments = msg.attachments.map(a => ({ filename: a.name, content: Buffer.from(a.content).toString('base64') }));
   const r = await fetch(API + '/emails', { method: 'POST',

@@ -3,6 +3,7 @@
 // are kept in the account's outbox, visible in the web page as a preview.
 async function postmarkSend(token, from, msg) {
   const body = { From: msg.fromName ? '"' + msg.fromName.replace(/"/g, '') + '" <' + from + '>' : from, To: msg.to, Subject: msg.subject, TextBody: msg.text, MessageStream: 'outbound' };
+  if (msg.html) body.HtmlBody = msg.html;
   if (msg.replyTo) body.ReplyTo = msg.replyTo;
   if (msg.attachments) body.Attachments = msg.attachments.map(a => ({ Name: a.name, Content: Buffer.from(a.content).toString('base64'), ContentType: a.type }));
   const r = await fetch('https://api.postmarkapp.com/email', {
