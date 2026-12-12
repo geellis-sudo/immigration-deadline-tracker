@@ -73,16 +73,21 @@
 </ol>
 <p>For developers: the same research can be run from the code. See "Adding a country automatically" in the README on GitHub (research/research-country.mjs, which needs a Claude API key).</p>
 
-<h3 style="color:#1c335c;text-decoration:underline">Part 6. Optional, later: remove the 7-day limit</h3>
-<p>This moves the Google app from "Testing" to "In production". The 100-person cap and the "hasn't verified this app" page stay until Google verifies the app, and full verification for Gmail connection needs Google's paid security review. Most people should stay with Part 2.</p>
-<p><b>Not possible yet.</b> Google's <b>Publish app</b> button stays greyed out until the Branding page has a home page link and a privacy policy link, and the site has no privacy policy page yet. The support and developer contact emails are already filled in. If you want this, ask Claude to "add a privacy policy page so I can publish the Google app". Claude then sends the click-by-click steps.</p>
+<h3 style="color:#1c335c;text-decoration:underline">Part 6. Remove the 7-day limit (you, once)</h3>
+<p>This moves the Google app from "Testing" to "In production". After that, anyone with a Google account can connect, so Part 2 is no longer needed. The 100-person cap and the "Google hasn't verified this app" page stay until Google verifies the app (full verification for the Gmail connection needs Google's paid security review). The privacy page and the Branding page are already done. You can undo this on the same page with <b>Back to testing</b>.</p>
+<ol>
+<li>In Chrome, open <a href="https://console.cloud.google.com/auth/audience?project=sapient-reducer-517419-m8">https://console.cloud.google.com/auth/audience?project=sapient-reducer-517419-m8</a>. The tab title starts with <b>"Audience – Google Auth Platform"</b>.</li>
+<li>Under <b>Publishing status</b> (it says "Testing"), click <b>Publish app</b>.</li>
+<li>A pop-up titled <b>"Push to production?"</b> appears. Click <b>Confirm</b>.</li>
+<li>Check that <b>Publishing status</b> now says <b>In production</b>.</li>
+</ol>
 
 <h3 style="color:#1c335c;text-decoration:underline">Part 7. If something goes wrong</h3>
 <ul>
 <li><b>No sign-in email:</b> the person checks spam. Then they open the link again and repeat Part 4, steps 1 to 6.</li>
 <li><b>Google error "Access blocked" or "has not completed the Google verification process":</b> you have not added them yet. Do Part 2.</li>
 <li><b>Summary email missing:</b> they click <b>Email me the summary again</b> on the page, below the steps.</li>
-<li><b>Calendar stopped updating after a week (Google):</b> they click <b>Add to Google Calendar</b> again.</li>
+<li><b>Calendar stopped updating after a week (Google):</b> they click <b>Add to Google Calendar</b> again. Part 6 stops this happening.</li>
 </ul>
 <p style="color:#777;font-size:12px">This guide is also kept in GitHub: docs/sharing-guide.html in geellis-sudo/immigration-deadline-tracker.</p>
 </div>
